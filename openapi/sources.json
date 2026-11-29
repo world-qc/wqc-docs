@@ -5,7 +5,7 @@
       "name": "orchestrator",
       "repo": "world-qc/wqc-orchestrator",
       "path": "openapi/openapi.yaml",
-      "sha": "6fb82cc5cef371829ffcf6ef10b145dc6f633ae8",
+      "sha": "ff2db2822776dbff7259d5769d236c3df85cd2aa",
       "file": "orchestrator.yaml"
     },
     {
@@ -16,5 +16,5 @@
       "file": "core.yaml"
     }
   ],
-  "synced_at": "2026-11-29T00:35:54Z"
+  "synced_at": "2026-11-29T03:03:52Z"
 }
