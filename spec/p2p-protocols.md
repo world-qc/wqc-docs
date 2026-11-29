@@ -184,15 +184,30 @@ lottery_proof        []byte (opaque)
 supported_features   uint32 BE
 ```
 
-`max_mps_qubits` is **not** in this layout. The concatenation has no length prefix, so
-appending a field would make older bids fail verification. It travels as an unsigned
-JSON field (omitted when 0), the same way `metrics_summary` does. The orchestrator
-uses it only to decide whether a slice fits the node's MPS workspace: at χ 128 or below
-the slice's sites must not exceed it, and above χ 128 it must be at least `N · χ² / 128²`
-([`mps-scalar.md`](mps-scalar.md) §2).
-A missing field falls back to `max_qubit_capability`. `sv_max_rows` is not in this
-layout either: like `max_mps_qubits`, it is an unsigned JSON field omitted when 0,
-and a missing field means the node proves no v2 leaf (§5).
+`max_mps_qubits`, `sv_max_rows` and `max_bond_dim` are **not** in this layout. The
+concatenation has no length prefix, so appending a field would make older bids fail
+verification. They travel as JSON fields (omitted when 0), and a bid with capability bit 10
+also signs them in `signature_v2`:
+
+```
+(Bid layout)
+max_mps_qubits       uint32 BE
+sv_max_rows          uint64 BE
+max_bond_dim         uint32 BE
+```
+
+The orchestrator refuses a bid that sets bit 10 unless `signature_v2` verifies against the
+same node key. A bid without bit 10 keeps the older behaviour: `max_mps_qubits` and
+`sv_max_rows` are taken unsigned, and `max_bond_dim` is dropped (its limit counts as 128,
+the χ cores before the limit existed lowered every sweep to). `signature` is unchanged, so
+an orchestrator that does not know `signature_v2` still verifies the bid.
+
+The orchestrator uses `max_mps_qubits` only to decide whether a slice fits the node's MPS
+workspace: at χ 128 or below the slice's sites must not exceed it, and above χ 128 it must
+be at least `N · χ² / 128²` ([`mps-scalar.md`](mps-scalar.md) §2). A missing field falls
+back to `max_qubit_capability`. A missing `sv_max_rows` means the node proves no v2 leaf
+(§5). `max_bond_dim` is the largest χ the node's core runs; selection keeps only nodes
+whose limit runs the slice's χ.
 
 **Operator signature on a bid** — a second, independent signature by the operator key,
 binding the economic identity that will be paid:
@@ -365,6 +380,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 7` | sv-stark v2 state outputs | — (set with bit 5 when core `GET /sysinfo` also reports `sv_state_outputs: true`) | the v2 task is `statevector_scalar` or `expectation` (§6.1): every bidder must prove its unitary leaf and publish the final state (§7) |
 | `1 << 8` | sv-stark v2 segments | — (set with bit 5 when core `GET /sysinfo` also reports `sv_segments: true`) | the v2 task's circuit is too deep for one leaf and only its tail is proved (§6.1): every bidder must prove a segment leaf from the state the head reaches |
 | `1 << 9` | sv-stark v2 wide leaves | — (set with bit 5 when core `GET /sysinfo` also reports `sv_max_qubits` of 20 or more) | the v2 task's leaf has 17 to 20 qubits, ancillas included (§6.1): every bidder must prove it, budgeting its basis states |
+| `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
 
 Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
 
@@ -377,13 +393,15 @@ Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
   "max_qubit_capability": 34,
   "max_mps_qubits": 1638,
   "sv_max_rows": 262144,
+  "max_bond_dim": 512,
   "current_load_factors": 0,
   "timestamp": 1717776000,
   "lottery_attempt": 0,
   "signature": "<base64>",
+  "signature_v2": "<base64>",
   "lottery_proof": "<base64>",
   "stake_amount": "50000",
-  "supported_features": 3,
+  "supported_features": 1027,
   "location": { "latitude": 35.6, "longitude": 139.7, "country": "JP", "city": "Tokyo" },
   "operator_id": "<sha256 hex of operator pubkey>",
   "operator_sig": "<base64>",
@@ -404,7 +422,9 @@ big integer.
 `location` is egress GeoIP telemetry, not device GPS. `metrics_summary` is an unsigned
 health snapshot that the orchestrator re-exports as Prometheus gauges labeled by
 `node_id`. `max_mps_qubits` is the χ=128 MPS compact width for scalar slices: the sites
-that fit 80% of the node's memory budget (1638 at 1 GiB). None of the three is covered by the bid signature.
+that fit 80% of the node's memory budget (1638 at 1 GiB). `location` and `metrics_summary`
+are covered by no signature; `max_mps_qubits` is covered by `signature_v2` when the bid sets
+bit 10 (§3.2).
 `metrics_summary` must not be trusted for consensus or payment. `max_mps_qubits`
 only chooses the scalar slice width and the nodes that may receive a scalar sub-task; a node that overstates it is still bounded by
 the core memory check on `N · χ² · 32` bytes.

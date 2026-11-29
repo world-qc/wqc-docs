@@ -49,8 +49,11 @@ fix only wires no gate touches, as the scalar does (§4).
 - **Node limit.** `WQC_MPS_MAX_BOND_DIM` is a node's own limit, 512 when unset. The core
   never lowers a dispatched χ to it: a χ above the limit, or above 512, is refused before
   any work. The orchestrator treats that, like any reported failure, as a compute failure
-  with no slash, and sends the slice to another node. Bids do not carry the limit yet, so
-  the orchestrator cannot avoid such a node up front.
+  with no slash, and sends the slice to another node. A bid carries the limit as
+  `max_bond_dim`, signed with capability bit 10 ([`p2p-protocols.md`](p2p-protocols.md)
+  §3.2), and selection keeps only nodes whose limit runs the slice's χ. A bid without a
+  signed limit counts as 128. Too few such nodes fail the task before dispatch, with a
+  refund.
 - **Workspace above χ 128.** The workspace grows as `χ²`, so a slice above χ 128 goes only
   to nodes whose `max_mps_qubits` (§2, measured at χ 128) is at least `N · χ² / 128²`.
 - **Two-site matrix.** A 2-qubit gate contracts two sites into a `2χ × 2χ` matrix; at
@@ -314,7 +317,8 @@ orchestrator's verifier accepts proofs up to 32 MiB.
 | Symptom | Cause | Class |
 |---------|-------|-------|
 | `mps bond exceeded chi` (HTTP 500, all nodes) | The sweep needs a bond above the dispatched χ: its cut width is above 512, or the cut width did not bound it | Compute failure, no slash; the task fails and is refunded. A planning bug if the cut width was at most χ |
-| `mps_max_bond_dim … is above this node's limit` (HTTP 400, one node) | The node's `WQC_MPS_MAX_BOND_DIM` is below the dispatched χ | Compute failure, no slash; the slice goes to another node |
+| `mps_max_bond_dim … is above this node's limit` (HTTP 400, one node) | The node's `WQC_MPS_MAX_BOND_DIM` is below the dispatched χ, and its bid did not say so (no bit 10) | Compute failure, no slash; the slice goes to another node |
+| Task failed: `too few bids hold the scalar width … at χ …` | Fewer nodes than the group needs run the slice's χ (signed `max_bond_dim`, else 128) or hold its workspace | Refunded before dispatch; no node is slashed |
 | Overlap environment above 256 | Boundary bonds above 16 on both sides | Planning bug |
 | `overlap segment failed AIR verification before prove` | The claimed amplitude does not match the claimed tensors | Core bug |
 | Orchestrator: `overlap tail required for mps_time_split subtask` | The node omitted the tail | Misbehaving or old node |
