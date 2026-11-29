@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — client input boundary
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-10-05
-- **Verified against:** `wqc-orchestrator` `internal/domain/qasm`
+- **Verified:** 2026-11-29
+- **Verified against:** `wqc-orchestrator@ff2db28` on `main`, `internal/domain/qasm` (valid OpenQASM that is refused). Prior snapshot: 2026-10-05, `internal/domain/qasm`
 - **Audience:** Client developers submitting circuits
 - **Related:** [`spec/circuit-payload.md`](circuit-payload.md) §8, `wqc-orchestrator/openapi/openapi.yaml`, [`examples/circuits/qasm/`](../examples/circuits/qasm/)
 
@@ -67,6 +67,8 @@ one parenthesis list must appear earlier in the source. Gate-style calls
 and call can appear in either order.
 
 Both measure forms are accepted: `measure q -> c` and `c = measure q`.
+A one-qubit gate or `measure` on a whole register applies to each qubit in
+turn (`h q;`).
 
 ## What is rejected
 
@@ -86,6 +88,19 @@ An error diagnostic rejects the whole program. There is no partial circuit.
 | Version missing, or not 2.0 / 3.0 | `QASM_VERSION` |
 | Program that lowers to no gates | `QASM_EMPTY` |
 | `circuit` and `openqasm` together, or an explicit width that disagrees with the declarations | `QASM_CONFLICT` |
+
+### Valid OpenQASM that is refused
+
+These are valid OpenQASM, but the translator does not read them. Each one is
+`QASM_PARSE`, and the program is refused with no circuit. Write the indexed
+form instead.
+
+| Source | Message | Write instead |
+|--------|---------|---------------|
+| A two-qubit gate on whole registers (`cx a, b;`) | `gate "cx" requires indexed qubits` | `cx a[0], b[0]; cx a[1], b[1];` |
+| A two-qubit gate on an unindexed one-qubit declaration (`qubit q; cx q, r[0];`) | `gate "cx" requires indexed qubits` | `qubit[1] q; cx q[0], r[0];` |
+| The character `π` in an angle | `expected a constant expression` | `pi` |
+| A range index (`c[1:2] = measure q;`) | `expected ']'` | One `measure` per bit |
 
 OpenQASM `if` is rejected even though the JSON IR has an `IF` gate. The JSON
 form is a single controlled gate. The OpenQASM form is a block, and it stays

@@ -3,7 +3,7 @@
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-11-29
-- **Verified against:** `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf). Prior snapshots: `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified against:** `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -132,8 +132,12 @@ only changes which result digest is bound into the public inputs.
 least one `MEASURE`,
 plus `classical_bit_count` and `shots`.
 
-The scalar amplitude is present in **all** responses, including `sample_counts` and
-`expectation`, because contraction always produces it.
+A node's response carries `complex_result`, the |0…0⟩ amplitude, in every mode
+([`p2p-protocols.md`](p2p-protocols.md)). The result manifest the client reads
+carries it for `statevector_scalar` and `expectation` only. A `sample_counts` slice
+has the counts and no `complex_result`: the quorum compares counts only, and under
+mid-circuit semantics the node's amplitude is that of the circuit without `MEASURE`,
+`RESET` and `IF`.
 
 ### 3.1 `counts` key order
 
@@ -141,6 +145,23 @@ Histogram keys are bitstrings in **Qiskit order**: the **rightmost** character i
 `cbit 0`. A two-bit register where `cbit 0 = 1` and `cbit 1 = 0` is the key `"01"`.
 
 Classical bits never written by a `MEASURE` are `0`.
+
+### 3.2 Numbers in hashed JSON
+
+The Rust side (`wqc-core`, `wqc-node`) and the orchestrator write a float the same way
+wherever the bytes are hashed or signed: the canonical `ComplexResult` and expectation
+JSON, the probabilities of the distribution binding, and the observable coefficients
+in the dispatch and in `observable_spec_hash`.
+
+| Value | Written as | Examples |
+|-------|------------|----------|
+| An integer of magnitude at most 2^63 | One decimal place | `1.0`, `-0.0`, `1000000.0` |
+| Any other finite value | The shortest decimal that reads back as the same `f64`, with no exponent | `0.00005`, `1234567.5`, `10000000000000000000` |
+
+When two shortest decimals are equally close to the value, the one larger in magnitude
+is written (`71897909077.64063`, not `…062`). This is Rust's `{}` for `f64`, with
+`{:.1}` for integers (`format_go_float`). An exponent form such as Go's `%g`
+(`5e-05`) gives a different hash.
 
 ## 4. Determinism and quorum
 
