@@ -1023,9 +1023,11 @@ components:
       enum: [statevector_scalar, sample_counts, expectation]
       default: statevector_scalar
       description: |
-        `statevector_scalar` — amplitude at |0…0⟩.
+        `statevector_scalar` — amplitude at |0…0⟩; unitary circuits only
+        (rejects MEASURE, RESET and IF).
         `sample_counts` — shot histogram under an orchestrator-issued seed.
-        `expectation` — Pauli sums; forbids MEASURE gates.
+        `expectation` — Pauli sums; unitary circuits only (rejects MEASURE,
+        RESET and IF).
 
         `sample_counts` caps classical bits at 16, and mid-circuit or
         post-slice compact width at 20 qubits. Large sliced workloads use
