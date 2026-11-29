@@ -132,8 +132,12 @@ only changes which result digest is bound into the public inputs.
 least one `MEASURE`,
 plus `classical_bit_count` and `shots`.
 
-The scalar amplitude is present in **all** responses, including `sample_counts` and
-`expectation`, because contraction always produces it.
+A node's response carries `complex_result`, the |0…0⟩ amplitude, in every mode
+([`p2p-protocols.md`](p2p-protocols.md)). The result manifest the client reads
+carries it for `statevector_scalar` and `expectation` only. A `sample_counts` slice
+has the counts and no `complex_result`: the quorum compares counts only, and under
+mid-circuit semantics the node's amplitude is that of the circuit without `MEASURE`,
+`RESET` and `IF`.
 
 ### 3.1 `counts` key order
 
@@ -141,6 +145,23 @@ Histogram keys are bitstrings in **Qiskit order**: the **rightmost** character i
 `cbit 0`. A two-bit register where `cbit 0 = 1` and `cbit 1 = 0` is the key `"01"`.
 
 Classical bits never written by a `MEASURE` are `0`.
+
+### 3.2 Numbers in hashed JSON
+
+The Rust side (`wqc-core`, `wqc-node`) and the orchestrator write a float the same way
+wherever the bytes are hashed or signed: the canonical `ComplexResult` and expectation
+JSON, the probabilities of the distribution binding, and the observable coefficients
+in the dispatch and in `observable_spec_hash`.
+
+| Value | Written as | Examples |
+|-------|------------|----------|
+| An integer of magnitude at most 2^63 | One decimal place | `1.0`, `-0.0`, `1000000.0` |
+| Any other finite value | The shortest decimal that reads back as the same `f64`, with no exponent | `0.00005`, `1234567.5`, `10000000000000000000` |
+
+When two shortest decimals are equally close to the value, the one larger in magnitude
+is written (`71897909077.64063`, not `…062`). This is Rust's `{}` for `f64`, with
+`{:.1}` for integers (`format_go_float`). An exponent form such as Go's `%g`
+(`5e-05`) gives a different hash.
 
 ## 4. Determinism and quorum
 

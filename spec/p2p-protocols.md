@@ -607,7 +607,8 @@ verifies v2 results whenever they arrive.
 ```
 
 `complex_result` is present in every mode. `sample_result` and `expectation_result`
-appear only in their own mode.
+appear only in their own mode. The orchestrator does not pass a `sample_counts`
+result's `complex_result` on to the client ([`circuit-payload.md`](circuit-payload.md) §3).
 
 A v2 leaf result (§6.1) is `sample_counts`. Its `public_inputs` add `sv_digest`, the
 terminal-state digest as four Goldilocks words (`[u64; 4]`, JSON numbers), and
