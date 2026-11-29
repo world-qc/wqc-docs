@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-28
-- **Verified against:** `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only). Prior snapshots: `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified:** 2026-11-29
+- **Verified against:** `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf). Prior snapshots: `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -165,13 +165,31 @@ why `noise_model` weakens the proof — see §6.
 |-------|-------|----------------|
 | `classical_bit_count` | `1..=16` | Submit validation |
 | Mid-circuit `sample_counts` qubits | `<= 20` | Submit validation and core |
-| Measured qubits (compact register after slicing) | `<= 20` | Slice policy |
+| `sample_counts` and `expectation` without a v2 leaf: qubits, idle wires not counted | `<= 20` (`400` above) | Submit and quote; core projects the full state vector |
+| `sample_counts` without a v2 leaf, noise or mid-circuit semantics: qubits the counts read | `<= 4` (`400` above) | Submit and quote; the distribution proof's leaf PCS |
 | Submit request body | `<= 8 MiB` (`413` above) | Orchestrator, before any task or escrow |
 | Request body to wqc-core | `<= 16 MiB` (`413` above) | wqc-core; a dispatch adds the contraction tree and site order to the circuit |
 
 The bit and qubit limits come from probability-table enumeration and dense trajectory
 state, not from the STARK. Large sliced workloads should use `statevector_scalar`, which
 has no such cap.
+
+A v2 leaf (zk-STARK §6.4) takes `sample_counts` without noise of at most 65,536 shots and 16
+classical bits, and `statevector_scalar` and `expectation` without noise, on at most 20
+qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task runs as a v1 sub-task, with two more limits:
+
+- **Qubits.** The node computes `sample_counts` and `expectation` on the full state
+  vector, so their qubits, idle wires not counted, are at most 20.
+- **Qubits the counts read.** A `sample_counts` task without noise or mid-circuit
+  semantics carries a distribution proof with one bucket per possible outcome. Each
+  classical bit holds the qubit its last `MEASURE` reads, so for d distinct such qubits
+  there are at most K = 2^d outcomes. Its leaf PCS takes a trace of width 3K + 3 of at
+  most 68, so d is at most 4.
+
+`shots` has no upper bound of its own; above 65,536 a task runs as v1. Submit and quote
+refuse a task over these limits with `400`, before any escrow, at every security level.
+These are limits of the current v1 computation, not of the payload: a v1 expectation
+computed on the MPS and a leaf PCS for wider Born traces would lift them.
 
 The body limits keep a circuit the orchestrator accepts within what every node's core
 reads. 8 MiB holds about 160,000 rotations (one with a 17-digit angle is about 50 bytes of
