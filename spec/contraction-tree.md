@@ -73,7 +73,8 @@ bidders than the group needs do, the task fails before dispatch (metric reason
 The dispatched slice has empty `slice_assignments`, `qubit_count` equal to
 `original_qubit_count`, `mps_time_split` zero, and `mps_site_order` empty.
 `mps_max_bond_dim` is the value the MPS path would send: the boundary bond when
-that path would time-split, and the usual recommendation otherwise. The STARK
+that path would time-split, and the χ the circuit needs otherwise
+([`mps-scalar.md`](mps-scalar.md) §2). The STARK
 trace is still an MPS sweep (§7). A slice that already has assignments does not
 receive a tree. Recovery of a failed tree slice resends that saved sub-task,
 including the same tree. It does not move the slice onto the MPS path.
@@ -400,9 +401,9 @@ The leaf STARK is the unitary AIR of the MPS sweep ([`zk-STARK.md`](zk-STARK.md)
 `proof_scope` stays empty. There is no overlap tail and no new auxiliary
 segment. Core runs that sweep at `χ = min(mps_max_bond_dim, 16)`, and it may
 truncate. That truncation does not change the exact amplitude this path
-returns, and it is not a reason to drop the tree. Where `mps_max_bond_dim` is
-below the bond the circuit needs, the MPS path would return a different value.
-That difference is why the tree is attached.
+returns, and it is not a reason to drop the tree. Where the circuit needs a bond the
+MPS path cannot run, that path fails instead
+([`mps-scalar.md`](mps-scalar.md) §5.3). That is why the tree is attached.
 
 The cap exists because the sweep feeds only the trace. At `χ = 128` it cost
 far more than the tree: on a 2D 8×8 depth-11 grid (1720 gates), the tree

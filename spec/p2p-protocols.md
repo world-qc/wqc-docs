@@ -187,7 +187,9 @@ supported_features   uint32 BE
 `max_mps_qubits` is **not** in this layout. The concatenation has no length prefix, so
 appending a field would make older bids fail verification. It travels as an unsigned
 JSON field (omitted when 0), the same way `metrics_summary` does. The orchestrator
-uses it only to decide whether a scalar slice fits the node's χ=128 MPS workspace.
+uses it only to decide whether a slice fits the node's MPS workspace: at χ 128 or below
+the slice's sites must not exceed it, and above χ 128 it must be at least `N · χ² / 128²`
+([`mps-scalar.md`](mps-scalar.md) §2).
 A missing field falls back to `max_qubit_capability`. `sv_max_rows` is not in this
 layout either: like `max_mps_qubits`, it is an unsigned JSON field omitted when 0,
 and a missing field means the node proves no v2 leaf (§5).

@@ -258,7 +258,6 @@ services:
       WQC_CONNECTION_MODE: uds
       WQC_SOCKET_PATH: /var/run/wqc-core-01.sock
       WQC_STARK_DEBUG_AIR: "1"
-      WQC_MPS_MAX_BOND_DIM: "128"
       WQC_TN_BACKEND: webgpu
     networks:
       wqc-e2e:
@@ -272,7 +271,6 @@ services:
     environment:
       RUST_BACKTRACE: "1"
       WQC_CONNECTION_MODE: tcp
-      WQC_MPS_MAX_BOND_DIM: "128"
       WQC_TN_BACKEND: webgpu
     networks:
       wqc-e2e:
@@ -287,7 +285,6 @@ services:
       RUST_BACKTRACE: "1"
       WQC_CONNECTION_MODE: uds
       WQC_SOCKET_PATH: /var/run/wqc-core-03.sock
-      WQC_MPS_MAX_BOND_DIM: "128"
     networks:
       wqc-e2e:
         ipv4_address: 10.0.1.13
@@ -298,7 +295,6 @@ services:
     environment:
       RUST_BACKTRACE: "1"
       WQC_CONNECTION_MODE: tcp
-      WQC_MPS_MAX_BOND_DIM: "128"
       WQC_TN_BACKEND: webgpu
     networks:
       wqc-e2e:
@@ -313,7 +309,6 @@ services:
       RUST_BACKTRACE: "1"
       WQC_CONNECTION_MODE: uds
       WQC_SOCKET_PATH: /var/run/wqc-core-05.sock
-      WQC_MPS_MAX_BOND_DIM: "128"
       # Spill builder for optional PCS open-call E2E (node probes core /sysinfo).
       WQC_PCS_MEMORY_POLICY: spill
     networks:

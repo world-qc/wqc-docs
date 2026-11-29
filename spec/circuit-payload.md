@@ -201,6 +201,10 @@ qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task 
 
 - **Qubits.** The node computes `sample_counts` and `expectation` on the full state
   vector, so their qubits, idle wires not counted, are at most 20.
+- **Bond.** The node runs a v1 sub-task as one MPS sweep at the χ its cut width asks, at
+  most 512 ([`mps-scalar.md`](mps-scalar.md) §2), and never truncates it (§5.3 there). A
+  circuit whose bond exceeds 512 is not refused at submit, since the cut width only bounds
+  the bond from above; every node fails it, and the task is refunded.
 - **Qubits the counts read.** A `sample_counts` task without noise or mid-circuit
   semantics carries a distribution proof with one bucket per possible outcome. Each
   classical bit holds the qubit its last `MEASURE` reads, so for d distinct such qubits
