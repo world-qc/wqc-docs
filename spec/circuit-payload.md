@@ -3,7 +3,7 @@
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-11-29
-- **Verified against:** `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified against:** `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task). Prior snapshots: `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -201,6 +201,10 @@ qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task 
 
 - **Qubits.** The node computes `sample_counts` and `expectation` on the full state
   vector, so their qubits, idle wires not counted, are at most 20.
+- **Bond.** The node runs a v1 sub-task as one MPS sweep at the χ its cut width asks, at
+  most 512 ([`mps-scalar.md`](mps-scalar.md) §2), and never truncates it (§5.3 there). A
+  circuit whose bond exceeds 512 is not refused at submit, since the cut width only bounds
+  the bond from above; every node fails it, and the task is refunded.
 - **Qubits the counts read.** A `sample_counts` task without noise or mid-circuit
   semantics carries a distribution proof with one bucket per possible outcome. Each
   classical bit holds the qubit its last `MEASURE` reads, so for d distinct such qubits

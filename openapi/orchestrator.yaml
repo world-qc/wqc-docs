@@ -1041,6 +1041,11 @@ components:
         leaf takes `sample_counts` without noise of at most 65,536 shots and
         16 classical bits.
 
+        Each slice of the result manifest carries `sample_result` for
+        `sample_counts`, `expectation_result` and `complex_result` for
+        `expectation`, and `complex_result` for `statevector_scalar`. A
+        `sample_counts` slice has no `complex_result`.
+
         Measurement basis, `counts` key order, and what the STARK binds in
         each mode: see
         [circuit-payload.md](https://github.com/world-qc/wqc-docs/blob/main/spec/circuit-payload.md).
