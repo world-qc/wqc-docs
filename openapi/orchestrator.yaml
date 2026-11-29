@@ -1033,6 +1033,14 @@ components:
         post-slice compact width at 20 qubits. Large sliced workloads use
         `statevector_scalar`.
 
+        A task that no v2 leaf takes is `400` at submit and quote when its
+        nodes could not compute it: `sample_counts` or `expectation` on more
+        than 20 qubits (idle wires not counted), or `sample_counts` without
+        noise or mid-circuit semantics whose counts read more than 4 qubits
+        (the qubit of each classical bit's last MEASURE). A v2
+        leaf takes `sample_counts` without noise of at most 65,536 shots and
+        16 classical bits.
+
         Measurement basis, `counts` key order, and what the STARK binds in
         each mode: see
         [circuit-payload.md](https://github.com/world-qc/wqc-docs/blob/main/spec/circuit-payload.md).
