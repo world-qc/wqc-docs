@@ -198,9 +198,11 @@ max_bond_dim         uint32 BE
 
 The orchestrator refuses a bid that sets bit 10 unless `signature_v2` verifies against the
 same node key. A bid without bit 10 keeps the older behaviour: `max_mps_qubits` and
-`sv_max_rows` are taken unsigned, and `max_bond_dim` is dropped (its limit counts as 128,
-the χ cores before the limit existed lowered every sweep to). `signature` is unchanged, so
-an orchestrator that does not know `signature_v2` still verifies the bid.
+`sv_max_rows` are taken unsigned, and `max_bond_dim` is dropped. Its limit counts as 128,
+the default `WQC_MPS_MAX_BOND_DIM` that cores before the limit existed lowered every sweep
+to; such a core set lower still truncates below 128, which its bid cannot show.
+`signature` is unchanged, so an orchestrator that does not know `signature_v2` still
+verifies the bid.
 
 The orchestrator uses `max_mps_qubits` only to decide whether a slice fits the node's MPS
 workspace: at χ 128 or below the slice's sites must not exceed it, and above χ 128 it must
