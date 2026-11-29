@@ -3,7 +3,7 @@
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-11-28
-- **Verified against:** `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value). Prior snapshots: `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified against:** `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only). Prior snapshots: `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -127,8 +127,9 @@ apply otherwise.
 In every mode the unitary execution trace is what the leaf STARK proves. The output mode
 only changes which result digest is bound into the public inputs.
 
-`statevector_scalar` rejects circuits containing `MEASURE`. `expectation` requires
-`observables` and rejects `MEASURE`. `sample_counts` requires at least one `MEASURE`,
+`statevector_scalar` and `expectation` take unitary circuits only: they reject `MEASURE`,
+`RESET` and `IF`. `expectation` also requires `observables`. `sample_counts` requires at
+least one `MEASURE`,
 plus `classical_bit_count` and `shots`.
 
 The scalar amplitude is present in **all** responses, including `sample_counts` and
@@ -210,7 +211,7 @@ coefficients only. Results are on the `1e-6` grid of [§4](#4-determinism-and-qu
 
 Observable `id` must be unique within a request, and results are keyed by it. An
 observable with no terms, an unknown Pauli character, or a length mismatch is rejected.
-`expectation` also forbids `MEASURE` gates entirely.
+`expectation` also forbids `MEASURE`, `RESET` and `IF` gates entirely.
 
 ## 8. OpenQASM linear subset
 
