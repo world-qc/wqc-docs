@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — scalar slice contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-24
-- **Verified against:** `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
+- **Verified:** 2026-11-29
+- **Verified against:** `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§2 a dispatch's χ is the bond its circuit needs; §4, §5.3 and §8 no result sweep truncates). Prior snapshot: `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
 - **Audience:** Implementers of the scheduler, node and core; reviewers of quorum and proof claims
 - **Related:** [`circuit-payload.md`](circuit-payload.md) (output modes, determinism), [`contraction-tree.md`](contraction-tree.md) (scalar with an exact tree), [`p2p-protocols.md`](p2p-protocols.md) (wire layouts), [`economics.md`](economics.md) (fees and escrow), [`zk-STARK.md`](zk-STARK.md) (proof format), `wqc-core/doc/tn-engine.md` (module layout, WebGPU, env vars)
 
@@ -42,8 +42,17 @@ fix only wires no gate touches, as the scalar does (§4).
 
 - **Workspace.** An MPS of `N` sites at bond dimension `χ` takes about `N · χ² · 32` bytes
   (vs `2^N · 16` dense). At the default `χ = 128`, 1 GiB holds about 2048 sites.
-- **Effective χ** is `min(WQC_MPS_MAX_BOND_DIM of the core, mps_max_bond_dim of the task)`.
-  The orchestrator sends `mps_max_bond_dim`; `0` means the default (128).
+- **χ of a dispatch.** `mps_max_bond_dim` is the bond the circuit needs, and the core
+  runs at exactly that χ. The orchestrator sends `min(cut width, 2^⌊n/2⌋)` for the `n`
+  sites of the slice (§3), at most the protocol maximum of **512**. `0` means the default
+  (128). χ does not depend on the bid pool.
+- **Node limit.** `WQC_MPS_MAX_BOND_DIM` is a node's own limit, 512 when unset. The core
+  never lowers a dispatched χ to it: a χ above the limit, or above 512, is refused before
+  any work. The orchestrator treats that, like any reported failure, as a compute failure
+  with no slash, and sends the slice to another node. Bids do not carry the limit yet, so
+  the orchestrator cannot avoid such a node up front.
+- **Workspace above χ 128.** The workspace grows as `χ²`, so a slice above χ 128 goes only
+  to nodes whose `max_mps_qubits` (§2, measured at χ 128) is at least `N · χ² / 128²`.
 - **Two-site matrix.** A 2-qubit gate contracts two sites into a `2χ × 2χ` matrix; at
   `χ = 128` the side is 256. This bound is why the time-split budget in §5 is chosen as
   `16 × 16`.
@@ -54,8 +63,8 @@ fix only wires no gate touches, as the scalar does (§4).
   ([`p2p-protocols.md`](p2p-protocols.md)). A bid without it falls back to
   `max_qubit_capability`.
 - **`max_qubit_capability` keeps its dense meaning.** It is used to stop expectation and
-  sample slicing, to pick idle capable nodes, and to recover the dense memory budget in
-  `RecommendMpsMaxBondDim`. Do not read the MPS width into it.
+  sample slicing and to pick idle capable nodes. It does not set χ. Do not read the MPS
+  width into it.
 - **Selection.** Only nodes whose `max_mps_qubits` (or fallback) holds a scalar sub-task
   receive it. When fewer bidders than its group needs do, the task fails before dispatch
   and is refunded.
@@ -91,7 +100,12 @@ A scalar slice is dispatched as one slice when both hold:
 
 1. its compact width does not exceed the pool's allowed MPS width (derived from the bids'
    `max_mps_qubits`, §2); and
-2. its cut width is at most `χ`, or a time split fits (§5).
+2. its cut width is at most the default `χ = 128`, or a time split fits (§5).
+
+A single-sweep slice is then sent at the χ it needs (§2), which the cut width bounds. The
+cut width is an upper bound and can be far above the true bond: a 20-qubit GHZ star has bond
+2 and cut width 1024. A sweep whose true bond still exceeds the dispatched χ fails rather
+than truncates (§5.3).
 
 Otherwise the orchestrator may fix only wires that no gate touches, each with its `0`
 branch (`e_<k> = 0`, one child slice). Such a wire stays `|0⟩`, so that one leaf is the
@@ -188,11 +202,16 @@ It does **not** minimise χ inside the window. A depth-200 nearest-neighbour bri
 
 ### 5.3 Rejection, not truncation
 
-For a split task the core **never truncates**. If a sweep needs a bond above `χ`
-(a singular value above `1e-12` would be dropped), or the overlap environment would exceed
-256, it returns an error (`mps bond exceeded chi`, or an environment error) with HTTP 500.
-A single-sweep scalar still truncates at `χ`; it is exact only when its true bond stays
-within `χ`.
+The core **never truncates** a sweep whose state is a result: a single sweep or a split of
+any output mode. If a sweep needs a bond above `χ` (a singular value above `1e-12` would be
+dropped), or the overlap environment would exceed 256, it returns an error
+(`mps bond exceeded chi`, or an environment error) with HTTP 500. Every node fails the same
+way, so the task fails and is refunded; no node returns a truncated amplitude, expectation
+or histogram.
+
+The one sweep that may truncate is the trace sweep of an exact or network tree
+([`contraction-tree.md`](contraction-tree.md)). It feeds the STARK trace, not the
+amplitude, and is capped at a bond of 16.
 
 ### 5.4 Wire
 
@@ -219,7 +238,7 @@ All nodes on a slice must return the same scalar after quantisation.
 - **Snap.** The core snaps `real` and `imag` to a 1e-6 grid before hashing
   ([`circuit-payload.md`](circuit-payload.md) §4). Quorum compares the snapped values and
   `output_result_hash`, the SHA3-256 of the canonical amplitude JSON.
-- **Same inputs.** Same `mps_site_order`, same effective χ, same `mps_time_split`, and the
+- **Same inputs.** Same `mps_site_order`, same dispatched χ, same `mps_time_split`, and the
   same adjoint construction. The orchestrator is the only party that chooses them.
 - **Failure is an answer.** A task the plan should not have produced (bond or environment
   overflow) fails identically on every honest node: same HTTP 500 and message. Triage it as
@@ -294,7 +313,8 @@ orchestrator's verifier accepts proofs up to 32 MiB.
 
 | Symptom | Cause | Class |
 |---------|-------|-------|
-| `mps bond exceeded chi` (HTTP 500, all nodes) | The sweep needs a bond above effective χ | Planning bug if the plan allowed it |
+| `mps bond exceeded chi` (HTTP 500, all nodes) | The sweep needs a bond above the dispatched χ: its cut width is above 512, or the cut width did not bound it | Compute failure, no slash; the task fails and is refunded. A planning bug if the cut width was at most χ |
+| `mps_max_bond_dim … is above this node's limit` (HTTP 400, one node) | The node's `WQC_MPS_MAX_BOND_DIM` is below the dispatched χ | Compute failure, no slash; the slice goes to another node |
 | Overlap environment above 256 | Boundary bonds above 16 on both sides | Planning bug |
 | `overlap segment failed AIR verification before prove` | The claimed amplitude does not match the claimed tensors | Core bug |
 | Orchestrator: `overlap tail required for mps_time_split subtask` | The node omitted the tail | Misbehaving or old node |

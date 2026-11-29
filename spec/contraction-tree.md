@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-24
-- **Verified against:** `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshots: `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
+- **Verified:** 2026-11-29
+- **Verified against:** `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
 
@@ -73,7 +73,8 @@ bidders than the group needs do, the task fails before dispatch (metric reason
 The dispatched slice has empty `slice_assignments`, `qubit_count` equal to
 `original_qubit_count`, `mps_time_split` zero, and `mps_site_order` empty.
 `mps_max_bond_dim` is the value the MPS path would send: the boundary bond when
-that path would time-split, and the usual recommendation otherwise. The STARK
+that path would time-split, and the χ the circuit needs otherwise
+([`mps-scalar.md`](mps-scalar.md) §2). The STARK
 trace is still an MPS sweep (§7). A slice that already has assignments does not
 receive a tree. Recovery of a failed tree slice resends that saved sub-task,
 including the same tree. It does not move the slice onto the MPS path.
@@ -400,9 +401,9 @@ The leaf STARK is the unitary AIR of the MPS sweep ([`zk-STARK.md`](zk-STARK.md)
 `proof_scope` stays empty. There is no overlap tail and no new auxiliary
 segment. Core runs that sweep at `χ = min(mps_max_bond_dim, 16)`, and it may
 truncate. That truncation does not change the exact amplitude this path
-returns, and it is not a reason to drop the tree. Where `mps_max_bond_dim` is
-below the bond the circuit needs, the MPS path would return a different value.
-That difference is why the tree is attached.
+returns, and it is not a reason to drop the tree. Where the circuit needs a bond the
+MPS path cannot run, that path fails instead
+([`mps-scalar.md`](mps-scalar.md) §5.3). That is why the tree is attached.
 
 The cap exists because the sweep feeds only the trace. At `χ = 128` it cost
 far more than the tree: on a 2D 8×8 depth-11 grid (1720 gates), the tree
