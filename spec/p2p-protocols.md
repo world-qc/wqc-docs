@@ -257,6 +257,7 @@ sv_leaf_rows         uint64 BE   (omitted when 0)
 sv_cut_count         uint32 BE   (omitted with the rest of sv_segment when absent)
 sv_cuts              count x uint32 BE
 sv_segment_index     uint32 BE
+deadline_secs        uint32 BE   (omitted when 0, §6)
 ```
 
 Scalar tasks carry `statevector_scalar` for `output_mode`; `shots`,
@@ -281,6 +282,9 @@ The node re-encodes the tree it decoded before it checks the signature, so it
 must know every key: a node without `kind` and `bra0` rejects every network
 tree task. A tree that takes a gate as `control` and `target` halves is sent
 only to nodes whose bid carries `supported_features` bit 3 (below).
+`deadline_secs` follows the same rule: it is sent only to nodes whose bid carries
+bit 11, a dispatch without it stays byte-identical, and an older node rejects the
+signature of one with it.
 
 **`PcsRequest`** — signed by the orchestrator:
 
@@ -383,6 +387,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 8` | sv-stark v2 segments | — (set with bit 5 when core `GET /sysinfo` also reports `sv_segments: true`) | the v2 task's circuit is too deep for one leaf and only its tail is proved (§6.1): every bidder must prove a segment leaf from the state the head reaches |
 | `1 << 9` | sv-stark v2 wide leaves | — (set with bit 5 when core `GET /sysinfo` also reports `sv_max_qubits` of 20 or more) | the v2 task's leaf has 17 to 20 qubits, ancillas included (§6.1): every bidder must prove it, budgeting its basis states |
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
+| `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 
 Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
 
@@ -510,6 +515,21 @@ carries `contraction_tree` ([`contraction-tree.md`](contraction-tree.md)). Gate 
 [`circuit-payload.md`](circuit-payload.md). Single-operand gates are always the bare form
 on the dispatch wire (§1.1 there), the form `wqc-core` reads, so a node passes the circuit
 through unchanged.
+
+A dispatch to a node whose bid sets bit 11 also carries `deadline_secs`: the sub-task's
+timeout less 15 s, at least 1 s, so 75 s for the shortest timeout of 90 s. The 15 s leave
+room for the node's report to arrive; the orchestrator never times a sub-task out early,
+so they are fewer than the 30 s an announced deadline leaves
+([`work-budget.md`](work-budget.md) §2).
+
+The orchestrator times a sub-task out from dispatch and penalizes the node, and a node
+runs one sub-task at a time, so a sub-task queued behind a long one can time out before it
+starts. The node counts `deadline_secs` from acceptance. When the worker takes the
+sub-task after it has passed, the node reports the sub-task as failed without calling
+core; otherwise it waits for core no longer than what is left. A reported failure is not
+penalized. When the slice then lacks nodes for its votes, the orchestrator dispatches it
+to a node it has not sent it to, or fails the task when none is left. A node without bit 11 gets no `deadline_secs` and keeps only
+the one announced with `work`.
 
 ### 6.1 v2 leaves
 

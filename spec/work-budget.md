@@ -149,6 +149,11 @@ logs the task id and `expected`, so an operator can see why it did not bid.
 A dispatch carries the budget of the announcement with the same parent task
 id, and ends that bid's reservation.
 
+A dispatch to a node with capability bit 11 also carries its own `deadline_secs`
+([`p2p-protocols.md`](p2p-protocols.md) §6), for every sub-task, announced work
+or not. The node keeps that one rather than the announced one: a trap's or a
+recovery dispatch's timeout is its own.
+
 The deadline counts from when the node accepts the dispatch. When the worker
 takes the sub-task, the node waits for core for `WQC_COMPUTE_TIMEOUT_SECS` or
 what is left of `deadline_secs`, whichever is shorter; if nothing is left, it
