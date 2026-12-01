@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — work budget (first version)
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-07
-- **Verified against:** `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
+- **Verified:** 2026-12-02
+- **Verified against:** `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline). Prior snapshot: `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
 - **Audience:** Implementers of the orchestrator, node, and core
 - **Related:** [`p2p-protocols.md`](p2p-protocols.md) (announcement and bid), [`contraction-tree.md`](contraction-tree.md) (trees and their cost), [`mps-scalar.md`](mps-scalar.md) (the path with no tree)
 
@@ -149,10 +149,16 @@ logs the task id and `expected`, so an operator can see why it did not bid.
 A dispatch carries the budget of the announcement with the same parent task
 id, and ends that bid's reservation.
 
-The deadline counts from when the node accepts the dispatch. When the worker
-takes the sub-task, the node waits for core for `WQC_COMPUTE_TIMEOUT_SECS` or
-what is left of `deadline_secs`, whichever is shorter; if nothing is left, it
-reports the failure without calling core. Transfer before acceptance is not
+A dispatch to a node with capability bit 11 also carries its own `deadline_secs`
+([`p2p-protocols.md`](p2p-protocols.md) §6), for every sub-task, announced work
+or not. The node keeps that one rather than the announced one: a trap's or a
+recovery dispatch's timeout is its own.
+
+The deadline counts from when the node accepts the dispatch. When it passes
+while the sub-task waits behind others, the node reports the failure at once and
+never runs the sub-task. When the worker takes the sub-task, the node waits for
+core for `WQC_COMPUTE_TIMEOUT_SECS` or what is left of `deadline_secs`,
+whichever is shorter. Transfer before acceptance is not
 counted; it is far below the 30 s slack.
 
 When the node stops waiting, it closes its connection to core, and core

@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — wire contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-01
-- **Verified against:** `wqc-node@ec8439c` `wqc-core@7b91b10` on main (§8, a node refuses the leaf PCS on 400, 413 or 422 from its core, which reads proofs of up to 48 MiB). Prior snapshot: `wqc-orchestrator@095ef38` on main (§5, a bid short of free operator stake is held and a bid window waits for it). Prior snapshot: `wqc-orchestrator@5cd1f93` `wqc-node@a4f9240` on main (§3.2, `signature_v2` over the capacity fields, `mps_max_bond_dim`, bit 10). Prior snapshot: `wqc-orchestrator@e016b2a` on main (`max_mps_qubits` above χ 128). Prior snapshot: `wqc-orchestrator@cedc47b` on main (§7, a `sample_counts` result's `complex_result` is not passed on to the client). Prior snapshot: `wqc-orchestrator@7edc868` on main (§6.1, idle wires dropped at any width). Prior snapshot: `wqc-orchestrator@73c820c` `wqc-node@f24b0f3` `wqc-p2p-proxy@0fbbe8b` on main (§2.3, no in-process orchestrator host). Prior snapshot: `wqc-orchestrator@b723542` `wqc-node@da0d2ec` `wqc-core@303ecd4` `wqc-stark-engine@2dafce2` on main (bit 9, core `sv_max_qubits`, `W_eff`, `wqc_sv_leaf_qubits`, `WQC_SV_WIDE_LEAVES`). Prior snapshot: `wqc-orchestrator@a239af8` on `feature/sv-idle-wires` (a task over 16 qubits that touches at most 16 is one v2 leaf on those wires). Prior snapshot: `wqc-orchestrator@b8571ac` `wqc-node@6cf181e` `wqc-core@403498e` `wqc-stark-engine@f4601dd` on main (bit 8, core `sv_segments`, dispatch `sv_segment`, `WQC_SV_SEGMENTS`). Prior snapshot: `wqc-orchestrator@7ade3c5` `wqc-node@bf7efba` `wqc-core@f72fce2` `wqc-stark-engine@8d7ba09` on `feature/sv-stark-scalar` (bit 7, core `sv_state_outputs`, `proof.sv_state_b64`, `WQC_SV_STATE_OUTPUTS_MAX_ROWS`). Prior snapshot: `wqc-orchestrator@81df70a` `wqc-node@ed2449e` `wqc-core@4628973` `wqc-stark-engine@96b47aa` on `feature/sv-stark-dynamic` (bit 6, core `sv_dynamic`, mid-circuit circuits rewritten by `wire::parse_leaf`); `wqc-orchestrator@a10bb07` on `feature/sv-stark-v2-partial-measure` (a partly measured `sample_counts` task is one unsliced v2 leaf); `wqc-orchestrator@23490d4` on `feature/sv-stark-v2-required` (bit 5 in `required_features` of a v2 task, no v1 fallback); `wqc-node@56dca9a` `wqc-core@5a2f2ce` on `feature/sv-stark-v2-prover` (node `sv_max_rows` from core `/sysinfo`, bit 5, refusing `sv_leaf_rows` over it, `sv_digest` kept; core proves v2 leaves) and `wqc-orchestrator@3eb0331` on `feature/sv-stark-v2-leaf` (bid `sv_max_rows`, bit 5, dispatch `sv_leaf_rows`, result `sv_digest`). Prior snapshot: `wqc-orchestrator@33d91be` `wqc-node@4be0d4d` on `feature/work-budget` (announcement `work`, `deadline_secs`, `signature_v2`, bit 4); `wqc-orchestrator@e7685ef` `wqc-node@881f684` on `feature/gate-split` (gate-half keys `control` and `target`, `supported_features` bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` on `feature/network-contraction` (network tree keys); `wqc-orchestrator@206493a` `wqc-node@e81930c` on `feature/contraction-tree` (`contraction_tree` suffix); `wqc-orchestrator@8cf0f2d` `wqc-node@2718da4` `wqc-p2p-proxy@7898c96`
+- **Verified:** 2026-12-02
+- **Verified against:** `wqc-orchestrator@4372a50` `wqc-node@a04ed51` on main (§6, bit 11, dispatch `deadline_secs`, a queued sub-task reported failed at its deadline). Prior snapshot: `wqc-node@ec8439c` `wqc-core@7b91b10` on main (§8, a node refuses the leaf PCS on 400, 413 or 422 from its core, which reads proofs of up to 48 MiB). Prior snapshot: `wqc-orchestrator@095ef38` on main (§5, a bid short of free operator stake is held and a bid window waits for it). Prior snapshot: `wqc-orchestrator@5cd1f93` `wqc-node@a4f9240` on main (§3.2, `signature_v2` over the capacity fields, `mps_max_bond_dim`, bit 10). Prior snapshot: `wqc-orchestrator@e016b2a` on main (`max_mps_qubits` above χ 128). Prior snapshot: `wqc-orchestrator@cedc47b` on main (§7, a `sample_counts` result's `complex_result` is not passed on to the client). Prior snapshot: `wqc-orchestrator@7edc868` on main (§6.1, idle wires dropped at any width). Prior snapshot: `wqc-orchestrator@73c820c` `wqc-node@f24b0f3` `wqc-p2p-proxy@0fbbe8b` on main (§2.3, no in-process orchestrator host). Prior snapshot: `wqc-orchestrator@b723542` `wqc-node@da0d2ec` `wqc-core@303ecd4` `wqc-stark-engine@2dafce2` on main (bit 9, core `sv_max_qubits`, `W_eff`, `wqc_sv_leaf_qubits`, `WQC_SV_WIDE_LEAVES`). Prior snapshot: `wqc-orchestrator@a239af8` on `feature/sv-idle-wires` (a task over 16 qubits that touches at most 16 is one v2 leaf on those wires). Prior snapshot: `wqc-orchestrator@b8571ac` `wqc-node@6cf181e` `wqc-core@403498e` `wqc-stark-engine@f4601dd` on main (bit 8, core `sv_segments`, dispatch `sv_segment`, `WQC_SV_SEGMENTS`). Prior snapshot: `wqc-orchestrator@7ade3c5` `wqc-node@bf7efba` `wqc-core@f72fce2` `wqc-stark-engine@8d7ba09` on `feature/sv-stark-scalar` (bit 7, core `sv_state_outputs`, `proof.sv_state_b64`, `WQC_SV_STATE_OUTPUTS_MAX_ROWS`). Prior snapshot: `wqc-orchestrator@81df70a` `wqc-node@ed2449e` `wqc-core@4628973` `wqc-stark-engine@96b47aa` on `feature/sv-stark-dynamic` (bit 6, core `sv_dynamic`, mid-circuit circuits rewritten by `wire::parse_leaf`); `wqc-orchestrator@a10bb07` on `feature/sv-stark-v2-partial-measure` (a partly measured `sample_counts` task is one unsliced v2 leaf); `wqc-orchestrator@23490d4` on `feature/sv-stark-v2-required` (bit 5 in `required_features` of a v2 task, no v1 fallback); `wqc-node@56dca9a` `wqc-core@5a2f2ce` on `feature/sv-stark-v2-prover` (node `sv_max_rows` from core `/sysinfo`, bit 5, refusing `sv_leaf_rows` over it, `sv_digest` kept; core proves v2 leaves) and `wqc-orchestrator@3eb0331` on `feature/sv-stark-v2-leaf` (bid `sv_max_rows`, bit 5, dispatch `sv_leaf_rows`, result `sv_digest`). Prior snapshot: `wqc-orchestrator@33d91be` `wqc-node@4be0d4d` on `feature/work-budget` (announcement `work`, `deadline_secs`, `signature_v2`, bit 4); `wqc-orchestrator@e7685ef` `wqc-node@881f684` on `feature/gate-split` (gate-half keys `control` and `target`, `supported_features` bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` on `feature/network-contraction` (network tree keys); `wqc-orchestrator@206493a` `wqc-node@e81930c` on `feature/contraction-tree` (`contraction_tree` suffix); `wqc-orchestrator@8cf0f2d` `wqc-node@2718da4` `wqc-p2p-proxy@7898c96`
 - **Audience:** Implementers of a worker node, an orchestrator, or a libp2p proxy
 - **Related:** [`spec/architecture-current.md`](architecture-current.md), [`spec/circuit-payload.md`](circuit-payload.md), [`spec/economics.md`](economics.md)
 
@@ -257,6 +257,7 @@ sv_leaf_rows         uint64 BE   (omitted when 0)
 sv_cut_count         uint32 BE   (omitted with the rest of sv_segment when absent)
 sv_cuts              count x uint32 BE
 sv_segment_index     uint32 BE
+deadline_secs        uint32 BE   (omitted when 0, §6)
 ```
 
 Scalar tasks carry `statevector_scalar` for `output_mode`; `shots`,
@@ -281,6 +282,9 @@ The node re-encodes the tree it decoded before it checks the signature, so it
 must know every key: a node without `kind` and `bra0` rejects every network
 tree task. A tree that takes a gate as `control` and `target` halves is sent
 only to nodes whose bid carries `supported_features` bit 3 (below).
+`deadline_secs` follows the same rule: it is sent only to nodes whose bid carries
+bit 11, a dispatch without it stays byte-identical, and an older node rejects the
+signature of one with it.
 
 **`PcsRequest`** — signed by the orchestrator:
 
@@ -383,6 +387,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 8` | sv-stark v2 segments | — (set with bit 5 when core `GET /sysinfo` also reports `sv_segments: true`) | the v2 task's circuit is too deep for one leaf and only its tail is proved (§6.1): every bidder must prove a segment leaf from the state the head reaches |
 | `1 << 9` | sv-stark v2 wide leaves | — (set with bit 5 when core `GET /sysinfo` also reports `sv_max_qubits` of 20 or more) | the v2 task's leaf has 17 to 20 qubits, ancillas included (§6.1): every bidder must prove it, budgeting its basis states |
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
+| `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 
 Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
 
@@ -510,6 +515,22 @@ carries `contraction_tree` ([`contraction-tree.md`](contraction-tree.md)). Gate 
 [`circuit-payload.md`](circuit-payload.md). Single-operand gates are always the bare form
 on the dispatch wire (§1.1 there), the form `wqc-core` reads, so a node passes the circuit
 through unchanged.
+
+A dispatch to a node whose bid sets bit 11 also carries `deadline_secs`: the sub-task's
+timeout less 15 s, at least 1 s, so 75 s for the shortest timeout of 90 s. The 15 s leave
+room for the node's report to arrive; the orchestrator never times a sub-task out early,
+so they are fewer than the 30 s an announced deadline leaves
+([`work-budget.md`](work-budget.md) §2).
+
+The orchestrator times a sub-task out from dispatch and penalizes the node, and a node
+runs one sub-task at a time, so a sub-task queued behind a long one can time out before it
+starts. The node counts `deadline_secs` from acceptance. When it passes while the
+sub-task still waits in the queue, the node reports the sub-task as failed at once and
+never runs it; once the sub-task runs, the node waits for core no longer than what is
+left. A reported failure is not
+penalized. When the slice then lacks nodes for its votes, the orchestrator dispatches it
+to a node it has not sent it to, or fails the task when none is left. A node without bit 11 gets no `deadline_secs` and keeps only
+the one announced with `work`.
 
 ### 6.1 v2 leaves
 
