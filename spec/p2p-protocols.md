@@ -743,7 +743,10 @@ nominated node may submit for a slice:
 ```
 
 Refusal is permanent for that node and is the expected outcome when the builder's
-`wqc-core` runs `WQC_PCS_MEMORY_POLICY=refuse` and the bundle exceeds the budget.
+`wqc-core` runs `WQC_PCS_MEMORY_POLICY=refuse` and the bundle exceeds the budget. A node
+also refuses when its core answers `/leaf_pcs` with a 4xx, since the same request would
+fail again; core reads a proof of up to 48 MiB there, enough for a 32 MiB result in
+base64.
 
 The orchestrator verifies the bundle against the stored leaf STARK before storing it or
 paying. A verification failure is treated exactly like a refusal, so an invalid bundle
