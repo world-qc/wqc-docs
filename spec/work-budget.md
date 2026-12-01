@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — work budget (first version)
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-07
-- **Verified against:** `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
+- **Verified:** 2026-12-02
+- **Verified against:** `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline). Prior snapshot: `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
 - **Audience:** Implementers of the orchestrator, node, and core
 - **Related:** [`p2p-protocols.md`](p2p-protocols.md) (announcement and bid), [`contraction-tree.md`](contraction-tree.md) (trees and their cost), [`mps-scalar.md`](mps-scalar.md) (the path with no tree)
 
