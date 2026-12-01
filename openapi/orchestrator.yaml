@@ -344,8 +344,12 @@ paths:
         is coerced to `normal`. Empty `output_mode` is `statevector_scalar`
         (MPS quote width stand-in 2048). Every task is quoted as one slice:
         slicing fixes only wires no gate touches. When `circuit` is present,
-        a scalar that no exact tree, MPS leaf or time split can run returns
-        400. A scalar task's escrow also holds its one trapdoor audit: half
+        the request is validated as submit validates it, and a task submit
+        would refuse returns the same 400; omitted `shots` count as 1 and an
+        omitted `classical_bit_count` as the bits the circuit references. An
+        `expectation` without `observables` is not judged and returns 200. A
+        scalar that no exact tree, MPS leaf or time split can run also
+        returns 400. A scalar task's escrow also holds its one trapdoor audit: half
         the trap sub-task's compute reward for each node it is sent to
         (`required_votes` plus half as many again, rounded up).
       operationId: postEconomyQuote
