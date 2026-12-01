@@ -469,8 +469,10 @@ the window closes, the orchestrator checks the stake of held bids, and of kept b
 whose stake has since been locked, again. When they could still complete the group
 (`required_votes` plus half as many again, rounded up), it checks them every 2 s, for
 up to `WQC_BID_QUORUM_WAIT_SECS` (30 s), before it fails the task for want of bids and
-refunds it. A held bid that passes binds the peer then. Bids from banned nodes or
-without the required features are not waited for, and every bid dropped is logged.
+refunds it. A held bid passes the same ban and feature checks as a kept one and binds
+the peer when it passes. Nothing waits for a bid from a banned node, without the
+required features, naming no operator or claiming no stake, or whose stake cannot be
+read; such a bid is dropped and logged.
 
 ## 6. SubTask dispatch
 
