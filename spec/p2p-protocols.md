@@ -460,6 +460,18 @@ value.
 identity, so one operator can run many nodes. Without them a bid is still valid for
 compute but has no payout binding.
 
+The orchestrator uses a bid only while its operator's free stake (`staked −
+stake_locked`, [`architecture-current.md`](architecture-current.md)) covers the bid's
+`stake_amount`, which is what each dispatch to that node locks. A node working on other
+tasks may lack that stake for a few seconds. A bid that passes every other check but
+this one is held, not refused, and does not bind the peer to its operator ([`economics.md`](economics.md) §4). When
+the window closes, the orchestrator checks the stake of held bids, and of kept bids
+whose stake has since been locked, again. When they could still complete the group
+(`required_votes` plus half as many again, rounded up), it checks them every 2 s, for
+up to `WQC_BID_QUORUM_WAIT_SECS` (30 s), before it fails the task for want of bids and
+refunds it. A held bid that passes binds the peer then. Bids from banned nodes or
+without the required features are not waited for, and every bid dropped is logged.
+
 ## 6. SubTask dispatch
 
 ```json
