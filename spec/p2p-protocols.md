@@ -524,9 +524,10 @@ so they are fewer than the 30 s an announced deadline leaves
 
 The orchestrator times a sub-task out from dispatch and penalizes the node, and a node
 runs one sub-task at a time, so a sub-task queued behind a long one can time out before it
-starts. The node counts `deadline_secs` from acceptance. When the worker takes the
-sub-task after it has passed, the node reports the sub-task as failed without calling
-core; otherwise it waits for core no longer than what is left. A reported failure is not
+starts. The node counts `deadline_secs` from acceptance. When it passes while the
+sub-task still waits in the queue, the node reports the sub-task as failed at once and
+never runs it; once the sub-task runs, the node waits for core no longer than what is
+left. A reported failure is not
 penalized. When the slice then lacks nodes for its votes, the orchestrator dispatches it
 to a node it has not sent it to, or fails the task when none is left. A node without bit 11 gets no `deadline_secs` and keeps only
 the one announced with `work`.

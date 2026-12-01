@@ -154,10 +154,11 @@ A dispatch to a node with capability bit 11 also carries its own `deadline_secs`
 or not. The node keeps that one rather than the announced one: a trap's or a
 recovery dispatch's timeout is its own.
 
-The deadline counts from when the node accepts the dispatch. When the worker
-takes the sub-task, the node waits for core for `WQC_COMPUTE_TIMEOUT_SECS` or
-what is left of `deadline_secs`, whichever is shorter; if nothing is left, it
-reports the failure without calling core. Transfer before acceptance is not
+The deadline counts from when the node accepts the dispatch. When it passes
+while the sub-task waits behind others, the node reports the failure at once and
+never runs the sub-task. When the worker takes the sub-task, the node waits for
+core for `WQC_COMPUTE_TIMEOUT_SECS` or what is left of `deadline_secs`,
+whichever is shorter. Transfer before acceptance is not
 counted; it is far below the 30 s slack.
 
 When the node stops waiting, it closes its connection to core, and core
