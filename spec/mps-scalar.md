@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — scalar slice contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-29
-- **Verified against:** `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§2 a dispatch's χ is the bond its circuit needs; §4, §5.3 and §8 no result sweep truncates). Prior snapshot: `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
+- **Verified:** 2026-12-01
+- **Verified against:** `wqc-orchestrator@5cd1f93` `wqc-node@a4f9240` on `main` (a node's bid carries its core's χ limit, and selection skips a node below the χ a slice needs). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§2 a dispatch's χ is the bond its circuit needs; §4, §5.3 and §8 no result sweep truncates). Prior snapshot: `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
 - **Audience:** Implementers of the scheduler, node and core; reviewers of quorum and proof claims
 - **Related:** [`circuit-payload.md`](circuit-payload.md) (output modes, determinism), [`contraction-tree.md`](contraction-tree.md) (scalar with an exact tree), [`p2p-protocols.md`](p2p-protocols.md) (wire layouts), [`economics.md`](economics.md) (fees and escrow), [`zk-STARK.md`](zk-STARK.md) (proof format), `wqc-core/doc/tn-engine.md` (module layout, WebGPU, env vars)
 
@@ -49,8 +49,11 @@ fix only wires no gate touches, as the scalar does (§4).
 - **Node limit.** `WQC_MPS_MAX_BOND_DIM` is a node's own limit, 512 when unset. The core
   never lowers a dispatched χ to it: a χ above the limit, or above 512, is refused before
   any work. The orchestrator treats that, like any reported failure, as a compute failure
-  with no slash, and sends the slice to another node. Bids do not carry the limit yet, so
-  the orchestrator cannot avoid such a node up front.
+  with no slash, and sends the slice to another node. A bid carries the limit as
+  `max_bond_dim`, signed with capability bit 10 ([`p2p-protocols.md`](p2p-protocols.md)
+  §3.2), and selection keeps only nodes whose limit runs the slice's χ. A bid without a
+  signed limit counts as 128. Too few such nodes fail the task before dispatch, with a
+  refund.
 - **Workspace above χ 128.** The workspace grows as `χ²`, so a slice above χ 128 goes only
   to nodes whose `max_mps_qubits` (§2, measured at χ 128) is at least `N · χ² / 128²`.
 - **Two-site matrix.** A 2-qubit gate contracts two sites into a `2χ × 2χ` matrix; at
@@ -314,7 +317,8 @@ orchestrator's verifier accepts proofs up to 32 MiB.
 | Symptom | Cause | Class |
 |---------|-------|-------|
 | `mps bond exceeded chi` (HTTP 500, all nodes) | The sweep needs a bond above the dispatched χ: its cut width is above 512, or the cut width did not bound it | Compute failure, no slash; the task fails and is refunded. A planning bug if the cut width was at most χ |
-| `mps_max_bond_dim … is above this node's limit` (HTTP 400, one node) | The node's `WQC_MPS_MAX_BOND_DIM` is below the dispatched χ | Compute failure, no slash; the slice goes to another node |
+| `mps_max_bond_dim … is above this node's limit` (HTTP 400, one node) | The node's `WQC_MPS_MAX_BOND_DIM` is below the dispatched χ, and its bid did not say so (no bit 10) | Compute failure, no slash; the slice goes to another node |
+| Task failed: `too few bids hold the scalar width: … run χ …` or `… hold … qubits` | Fewer nodes than the group needs run the slice's χ (signed `max_bond_dim`, else 128) or hold its workspace | Refunded before dispatch; no node is slashed |
 | Overlap environment above 256 | Boundary bonds above 16 on both sides | Planning bug |
 | `overlap segment failed AIR verification before prove` | The claimed amplitude does not match the claimed tensors | Core bug |
 | Orchestrator: `overlap tail required for mps_time_split subtask` | The node omitted the tail | Misbehaving or old node |
