@@ -3,7 +3,7 @@
 - **Status:** Working spec — work budget (first version)
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-12-02
-- **Verified against:** `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline). Prior snapshot: `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
+- **Verified against:** `wqc-orchestrator@6832c33` on main (a v1 trajectory sub-task gets 2 ms per shot; a task needing over 315 s is refused at submit). Prior snapshot: `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline)
 - **Audience:** Implementers of the orchestrator, node, and core
 - **Related:** [`p2p-protocols.md`](p2p-protocols.md) (announcement and bid), [`contraction-tree.md`](contraction-tree.md) (trees and their cost), [`mps-scalar.md`](mps-scalar.md) (the path with no tree)
 
@@ -65,6 +65,14 @@ The orchestrator times a sub-task out after its TTL: a table by qubits and
 gates, scaled by security level, capped at `WQC_SUBTASK_MAX_TTL_SECS` (330 s
 by default). That cap is the orchestrator's own policy. It no longer copies a
 node's timeout.
+
+A v1 `sample_counts` sub-task with mid-circuit semantics (RESET, IF, or a
+gate after a MEASURE), noisy or not, is run once per shot, so its TTL also
+gets 2 ms per shot, not scaled by security level. On testnet nodes a shot
+took 1.1 to 2 ms. A task whose v1 sub-task would need more than the cap
+less the 15 s dispatch slack (315 s by default) is refused at submit, and
+says so: a node stops at the deadline it is sent, which is that much
+earlier. A v2 leaf keeps its own TTL.
 
 `deadline_secs` is that TTL minus `WQC_ORCHESTRATOR_SLACK_SECS` (30 s), at
 least 1 s. A node that gives up at `deadline_secs` reports the failure before
