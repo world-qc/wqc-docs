@@ -488,10 +488,13 @@ and refunded. A bid that comes after the session closed is refused.
 
 At dispatch, the orchestrator locks the stake of every node of a slice's group before
 it sends the sub-task to any of them. A node whose stake another task took since the
-window is replaced by another bidder, when one is idle and fits. With fewer locked
-nodes than `required_votes`, the locks are released, no node is sent the slice, and
-the slice is tried again later: a slice is never sent to part of a group for want of
-stake.
+window is replaced by another bidder, when one is idle and fits. If the group still
+cannot be filled, the locks are released, no node is sent the slice, and the slice is
+tried again later: a slice is never sent to part of a group for want of stake, so the
+group keeps the margin that outvotes one wrong result. A slice that goes out again
+after a partial dispatch (a delivery failure) goes only to nodes it was not sent to,
+as many as the group still lacks: a node ignores a second copy of a sub-task it
+accepted, and would be timed out on it.
 
 ## 6. SubTask dispatch
 
