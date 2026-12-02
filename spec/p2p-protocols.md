@@ -479,6 +479,20 @@ the peer when it passes. Nothing waits for a bid from a banned node, without the
 required features, naming no operator or claiming no stake, or whose stake cannot be
 read; such a bid is dropped and logged.
 
+A window still short of the group after that is not failed at once. The orchestrator
+sends the same announcement again (same nonce, so the bids already in stay valid) and
+collects for 6 s more, then checks the bids again, waiting for stake only for what is
+left of `WQC_BID_QUORUM_WAIT_SECS`. A node decides afresh on each announcement, and one
+busy with other work may answer after the first window. Only then is the task failed
+and refunded. A bid that comes after the session closed is refused.
+
+At dispatch, the orchestrator locks the stake of every node of a slice's group before
+it sends the sub-task to any of them. A node whose stake another task took since the
+window is replaced by another bidder, when one is idle and fits. With fewer locked
+nodes than `required_votes`, the locks are released, no node is sent the slice, and
+the slice is tried again later: a slice is never sent to part of a group for want of
+stake.
+
 ## 6. SubTask dispatch
 
 ```json
