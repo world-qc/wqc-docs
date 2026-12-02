@@ -388,6 +388,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 9` | sv-stark v2 wide leaves | — (set with bit 5 when core `GET /sysinfo` also reports `sv_max_qubits` of 20 or more) | the v2 task's leaf has 17 to 20 qubits, ancillas included (§6.1): every bidder must prove it, budgeting its basis states |
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
 | `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
+| `1 << 12` | noisy terminal samples | `NOISY_TERMINAL_SAMPLES` | the task is noisy `sample_counts` whose circuit measures only at the end ([`circuit-payload.md`](circuit-payload.md) §6): a core without it returns the counts without the noise, and its vote would disagree |
 
 Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
 
