@@ -390,7 +390,9 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 | `1 << 12` | noisy terminal samples | `NOISY_TERMINAL_SAMPLES` | the task is noisy `sample_counts` whose circuit measures only at the end ([`circuit-payload.md`](circuit-payload.md) §6): a core without it returns the counts without the noise, and its vote would disagree |
 
-Bit 2 is reserved by the orchestrator for noise channels; no node sets it yet.
+Bit 2 is reserved by the orchestrator for noise channels: noise written into the circuit
+itself, as gates. No node sets it yet. Bit 12 is not that: it says the core samples a
+`noise_model` on a circuit that measures only at the end.
 
 ## 5. Bid
 

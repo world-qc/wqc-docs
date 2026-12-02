@@ -185,7 +185,7 @@ why `noise_model` weakens the proof — see §6.
 | Limit | Value | Where enforced |
 |-------|-------|----------------|
 | `classical_bit_count` | `1..=16` | Submit validation |
-| Mid-circuit or noisy `sample_counts` qubits | `<= 20` | Submit validation and core |
+| Mid-circuit or noisy `sample_counts` qubits | `<= 20` | Submit validation (the task's qubits) and core (the sub-task's, idle wires dropped) |
 | `sample_counts` and `expectation` without a v2 leaf: qubits, idle wires not counted | `<= 20` (`400` above) | Submit and quote; core projects the full state vector |
 | `sample_counts` without a v2 leaf, noise or mid-circuit semantics: qubits the counts read | `<= 4` (`400` above) | Submit and quote; the distribution proof's leaf PCS |
 | Submit request body | `<= 8 MiB` (`413` above) | Orchestrator, before any task or escrow |
@@ -224,7 +224,11 @@ JSON).
 
 `noise_model` applies simulator noise to `sample_counts`, drawn per shot. A noisy circuit is
 sampled one shot at a time on the dense state, whether it measures mid-circuit or only at
-the end, so it has at most 20 qubits and its shots cost time as a mid-circuit circuit's do.
+the end, so it has at most 20 qubits and its shots cost time as a mid-circuit circuit's do:
+a shot applies each gate to all 2^qubits amplitudes. The orchestrator gives a shot the
+larger of 2 ms and 6 ns per gate and amplitude (about twice what testnet nodes took), and
+refuses a task whose sub-task would need more than one may take. At 20 qubits that leaves
+a few hundred shots at most.
 A noisy circuit that measures only at the end goes only to nodes with bit 12
 ([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
 Other output modes ignore it.
