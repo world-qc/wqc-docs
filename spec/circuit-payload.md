@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-11-29
-- **Verified against:** `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task). Prior snapshots: `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified:** 2026-12-03
+- **Verified against:** `wqc-orchestrator@2a0783c` `wqc-core@40dc519` on `main` (§5 and §6, a noisy `sample_counts` circuit is sampled per shot, at most 20 qubits, its shot time by width, bit 12). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task); `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -185,7 +185,7 @@ why `noise_model` weakens the proof — see §6.
 | Limit | Value | Where enforced |
 |-------|-------|----------------|
 | `classical_bit_count` | `1..=16` | Submit validation |
-| Mid-circuit `sample_counts` qubits | `<= 20` | Submit validation and core |
+| Mid-circuit or noisy `sample_counts` qubits | `<= 20` | Submit validation (the task's qubits) and core (the sub-task's, idle wires dropped) |
 | `sample_counts` and `expectation` without a v2 leaf: qubits, idle wires not counted | `<= 20` (`400` above) | Submit and quote; core projects the full state vector |
 | `sample_counts` without a v2 leaf, noise or mid-circuit semantics: qubits the counts read | `<= 4` (`400` above) | Submit and quote; the distribution proof's leaf PCS |
 | Submit request body | `<= 8 MiB` (`413` above) | Orchestrator, before any task or escrow |
@@ -222,7 +222,16 @@ JSON).
 
 ## 6. Optional noise model
 
-`noise_model` applies simulator noise during **mid-circuit trajectory sampling only**:
+`noise_model` applies simulator noise to `sample_counts`, drawn per shot. A noisy circuit is
+sampled one shot at a time on the dense state, whether it measures mid-circuit or only at
+the end, so it has at most 20 qubits and its shots cost time as a mid-circuit circuit's do:
+a shot applies each gate to all 2^qubits amplitudes. The orchestrator gives a shot the
+larger of 2 ms and 6 ns per gate and amplitude (about twice what testnet nodes took), and
+refuses a task whose sub-task would need more than one may take. At 20 qubits that leaves
+a few hundred shots at most.
+A noisy circuit that measures only at the end goes only to nodes with bit 12
+([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
+Other output modes ignore it.
 
 | Field | Meaning |
 |-------|---------|
