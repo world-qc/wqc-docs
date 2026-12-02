@@ -140,6 +140,13 @@ sequenceDiagram
 8. **Seal.** Orchestrator FFI-verifies the root, uploads root + result manifest to CAS, and the client receives `completed` with `root_hash` and a presigned `manifest_url`. Stores `root_cas` + `wrap_root_hash` (keccak of root.bin) when on-chain settle may follow.
 9. **On-chain settle (opt-in).** With L2 env set: after the economics receipt, the relayer `settle`s. **Optimistic** path (`SettlementCommit`): challenge window then `finalize` (contracts-only / forge — [`DeployE5a.s.sol`](https://github.com/world-qc/wqc-contracts/blob/main/script/DeployE5a.s.sol)). **Thin wrap** path (`WQC_SETTLE_VALIDITY_PROOF=true`, `SettlementV2`): enqueue `wrap:jobs` → `wqc-snark-wrap` proves Groth16 → orch `finalizeWithProof` ([`DeployE5b.s.sol`](https://github.com/world-qc/wqc-contracts/blob/main/script/DeployE5b.s.sol)). Spec: [`zk-SNARK.md`](zk-SNARK.md); settlement design: [wqc-contracts `on-chain_settlement_scope.md`](https://github.com/world-qc/wqc-contracts/blob/main/docs/on-chain_settlement_scope.md).
 
+**Recovery.** Each sub-task sent to a node has a timeout (`subtasks:active`). One that expires is slashed, and the slice goes to another node. A result takes the node's vote (`accepting`) and clears its timeout. If the result is refused, or fails before its vote is counted, the slice goes to another node without a slash. Each vote taken is also indexed (`votes:held`, scored by when it was taken). Every minute a sweep looks at the votes held over 10 minutes (`WQC_VOTE_CHECK_AFTER_SECS`; on testnet a result takes under 5 s to check). It counts what it does in `wqc_orchestrator_held_votes_swept_total`:
+
+- A vote still `accepting` is recovered the same way. A check still running then finds the vote changed and is refused. Recovery sends the slice to another node only when the votes still out or counted are too few; it does not tell whether two counted votes disagree.
+- A counted vote whose slice is still unresolved an hour later, with no other vote out, fails its task without a slash. Sending the slice out again could count that vote twice.
+
+On restart, the orchestrator fails every task in flight and refunds it.
+
 Transcript versions, public-input binding, and RecAgg are specified in [`zk-STARK.md`](zk-STARK.md). This page only names who produces and who verifies.
 
 ---
