@@ -32,8 +32,8 @@ On-chain settlement is in scope as an **opt-in** path (devnet Anvil overlays): o
 | **wqc-snark-wrap** | Daemon | Redis `wrap:jobs` worker: fetch $\pi_{\text{Root}}$ from CAS, prove Groth16 wrap, upload `proof_cas` / `public_cas` / `solidity_cas`. Used when `WQC_SETTLE_VALIDITY_PROOF=true` |
 | **wqc-stark-engine** | Repository | STARK workspace. Crate `wqc-stark-core` is linked in-process by core and composer (prove / compose / local verify); crate `wqc-stark-ffi` exposes `libwqc_stark_verifier` linked into the orchestrator for **consensus verify** |
 | **wqc-contracts** | Repository | L2 Solidity: `$WQC` token, optimistic `SettlementCommit`, thin wrap `SettlementV2` + `ThinWrapVerifier` |
-| **Redis** | Infra | Task meta, bids, economy ledger, compose / wrap job queues |
-| **CAS** | Infra | S3-compatible content-addressed store for leaf STARKs, leaf PCS, root proofs, wrap artifacts, manifests |
+| **Redis** | Infra | Task meta, bids, economy ledger, compose / wrap job queues, slice proof records (each names its proof in CAS by SHA-256) |
+| **CAS** | Infra | S3-compatible content-addressed store for leaf STARKs, leaf PCS, root proofs, wrap artifacts, manifests. Every node's slice proof is stored on receipt under `slice-proofs/`, which the bucket's lifecycle rule expires after 7 days |
 
 The public testnet dashboard is an HTTP client of the orchestrator. Workers never call the client API. `wqc-core` is a process, not a crate workers link. Composer is a Redis consumer, not an HTTP compose API.
 
