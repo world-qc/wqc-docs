@@ -3,7 +3,7 @@
 - **Status:** Working spec — work budget (first version)
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-12-02
-- **Verified against:** `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline). Prior snapshot: `wqc-core@41dbd9d` on `feature/compute-cancel`; `wqc-node@fc38705` `wqc-orchestrator@84f320c` on main
+- **Verified against:** `wqc-orchestrator@6832c33` on main (a v1 trajectory sub-task gets 2 ms per shot; a task needing over 315 s is refused at submit). Prior snapshot: `wqc-node@a04ed51` `wqc-orchestrator@4372a50` on main (the dispatch deadline wins over the announced one; a queued sub-task is reported failed at its deadline)
 - **Audience:** Implementers of the orchestrator, node, and core
 - **Related:** [`p2p-protocols.md`](p2p-protocols.md) (announcement and bid), [`contraction-tree.md`](contraction-tree.md) (trees and their cost), [`mps-scalar.md`](mps-scalar.md) (the path with no tree)
 
