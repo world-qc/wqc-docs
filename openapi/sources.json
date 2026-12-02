@@ -12,9 +12,9 @@
       "name": "core",
       "repo": "world-qc/wqc-core",
       "path": "openapi/openapi.yaml",
-      "sha": "7b91b103cb684c90f50ad68ef2ea04ac68c46214",
+      "sha": "40dc5198e8e3620a717eef737b9525c5c064fd75",
       "file": "core.yaml"
     }
   ],
-  "synced_at": "2026-12-01T09:44:12Z"
+  "synced_at": "2026-12-02T17:24:00Z"
 }
