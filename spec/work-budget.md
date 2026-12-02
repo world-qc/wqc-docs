@@ -69,8 +69,10 @@ node's timeout.
 A v1 `sample_counts` sub-task with mid-circuit semantics (RESET, IF, or a
 gate after a MEASURE), noisy or not, is run once per shot, so its TTL also
 gets 2 ms per shot, not scaled by security level. On testnet nodes a shot
-took 1.1 to 2 ms. A task whose v1 sub-task would need more than the cap is
-refused at submit, and says so. A v2 leaf keeps its own TTL.
+took 1.1 to 2 ms. A task whose v1 sub-task would need more than the cap
+less the 15 s dispatch slack (315 s by default) is refused at submit, and
+says so: a node stops at the deadline it is sent, which is that much
+earlier. A v2 leaf keeps its own TTL.
 
 `deadline_secs` is that TTL minus `WQC_ORCHESTRATOR_SLACK_SECS` (30 s), at
 least 1 s. A node that gives up at `deadline_secs` reports the failure before
