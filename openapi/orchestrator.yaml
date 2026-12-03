@@ -1,10 +1,14 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
+
+    **Version:** `info.version` counts changes to this contract on its own,
+    apart from any release: a minor bump when a request or response field,
+    route or status changes, a patch bump when only the descriptions do.
 
     Workers talk to the swarm over **libp2p**, not these routes, except
     `GET /api/v1/p2p/bootstrap`. There is no result webhook.
