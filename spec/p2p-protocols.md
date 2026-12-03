@@ -96,14 +96,24 @@ sender may see nothing more than a failed or unanswered stream.
 | Whole body | 300 s |
 | Open streams per peer | 32 |
 | Open streams, all peers | 512 |
+| Reserved streams per peer (expected answers) | 4 |
 
 These are the limits of `wqc-p2p-proxy`. The largest body a node sends is the result
 of a 20-qubit scalar or expectation leaf (dispatched with wide leaves on,
 `WQC_SV_WIDE_LEAVES`): about 22 MiB of JSON, the 16 MiB state in base64 and up to
 about 0.5 MB of proof. A node reports a larger result as a failure, and a larger
 leaf PCS as refused. The bytes past the first 256 KiB of each stream also come out
-of a shared budget (`WQC_P2P_INBOUND_BUDGET_MIB`, 128 by default) of which one peer
+of a shared budget (`WQC_P2P_INBOUND_BUDGET_MIB`, 64 by default) of which one peer
 may hold half; a stream waits for it rather than being dropped, within the 300 s.
+
+Many peer ids could together hold every stream and the whole budget. So when the
+orchestrator sends a peer a dispatch (`/wqc/tensor-dispatch/1.0.0`) or a PCS request
+(`/wqc/tensor-pcs-req/1.0.0`), it expects one result or one PCS from that peer within
+6 hours. That answer opens a reserved stream: it is not counted in the per-peer or all-peer stream limits, and its
+bytes come from a separate reserved budget (`WQC_P2P_RESERVED_BUDGET_MIB`, 64 by
+default) of which one peer may hold one largest body. Each expectation admits one
+stream, whether the body then arrives or not. A node needs nothing new for this; a
+second answer to the same dispatch takes the ordinary limits.
 
 ### 2.3 Orchestrator to node
 
