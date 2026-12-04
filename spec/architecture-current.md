@@ -79,7 +79,7 @@ flowchart LR
 | Public ↔ orchestrator HTTP | `GET` task status, bootstrap, payout binding | Public edge, read-only |
 | Node ↔ orchestrator HTTP | `GET /api/v1/p2p/bootstrap` only | Pins orchestrator PeerID and pubkey before P2P |
 | Node ↔ proxy libp2p | Announcements, bids, dispatch, results, PCS | rust-libp2p both sides. Inbound peer id must equal `node_id` |
-| Proxy ↔ orchestrator UDS | Length-prefixed JSON control frames | Same host |
+| Proxy ↔ orchestrator UDS | Length-prefixed JSON control frames. The proxy names each inbound stream's peer, so the socket is 0600 (a directory the proxy creates for it, 0700). The orchestrator decodes an inbound frame once and handles at most `WQC_P2P_RESULT_CONCURRENCY` results at a time (default 2; a 32 MiB result takes about 160 MiB to check) | Same host |
 | Node ↔ core | `/compute`, `/leaf_pcs` (optional `POST /verify`) | Typically localhost |
 | Orchestrator ↔ FFI | Leaf / leaf-PCS / root verify (consensus) | In-process, no network |
 | Core / composer ↔ `wqc-stark-core` | Prove / compose / local verify | In-process, no network |

@@ -80,7 +80,9 @@ that was not acknowledged and sends it again about 30 s later.
 
 Note that the length-prefixed JSON control frames used between the orchestrator and
 `wqc-p2p-proxy` are a **different** protocol on a Unix socket. They are an internal
-detail of that pair and are not part of the swarm wire contract.
+detail of that pair and are not part of the swarm wire contract. The proxy names the
+peer of each inbound stream, and the orchestrator trusts it as the sender, so only the
+socket's owner may connect: the proxy makes the socket 0600.
 
 ### 2.2 Inbound limits
 
