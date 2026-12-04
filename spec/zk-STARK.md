@@ -602,7 +602,7 @@ Key research and optimization priorities include:
 
 A field written `<name\0>` is UTF-8 followed by one NUL byte. The leading `sub_task_id` of a leaf proof has no NUL: the verifier knows it and reads that many bytes. Multi-byte integers and floats are Little-Endian (LE). A tail is its marker, `<len: u32 LE>`, and `len` bytes of payload.
 
-These layouts are the v1 leaves' (§2.4, §6.1–§6.3, §7.2–§7.4). A state-vector leaf (§6.4–§6.7) does not use them: its proof is `wqc-sv-stark`'s ([`p2p-protocols.md`](p2p-protocols.md) §7).
+B.1, B.2, B.4 and B.5 are the layouts of the unitary leaves, embedded-trace (B.1) and Plonky3 (B.2), and of their tails (§2.4, §6.1–§6.3, §7.2–§7.4); B.3, B.6 and B.7 are composition's. A state-vector leaf (§6.4–§6.7) uses none of the leaf layouts: its proof format is `wqc-sv-stark`'s (its README, §6.4), and the result carries it in `stark_proof_b64` ([`p2p-protocols.md`](p2p-protocols.md) §7).
 
 ### B.1 v1 Unitary Proof Format (Embedded Trace)
 
@@ -666,7 +666,7 @@ payload (len bytes):
   <outcome_count: u32 LE>
   for each outcome, keys strictly ascending:
     <outcome_key\0><probability: f64 LE>
-  [optional Born binding, present when payload bytes remain:
+  [optional Born binding: the rest of the payload, when any remains:
     <qubit_count: u32 LE>
     <classical_bit_count: u32 LE>
     <measure_count: u32 LE>
@@ -719,12 +719,13 @@ A segment with no marginal witnesses and no `unitary_link_digest` is written und
 ```
 <_WQC_AGG_TAIL_V4_>
 <agg_len: u32 LE>
-<_WQC_AGG_STARK_V4_>
-<compose_label\0>
-<manifest_root_hash\0>
-<left_hash: 32 bytes><right_hash: 32 bytes>
-<proof_len: u32 LE>
-<proof: postcard-encoded p3_uni_stark::Proof>
+  <parent_task_id\0>
+  <_WQC_AGG_STARK_V4_>
+  <compose_label\0>
+  <manifest_root_hash\0>
+  <left_hash: 32 bytes><right_hash: 32 bytes>
+  <proof_len: u32 LE>
+  <proof: postcard-encoded p3_uni_stark::Proof>
 
 ```
 
