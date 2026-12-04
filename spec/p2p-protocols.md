@@ -99,6 +99,7 @@ sender may see nothing more than a failed or unanswered stream.
 | Open streams per peer | 32 |
 | Open streams, all peers | 512 |
 | Reserved streams per peer (expected answers) | 4 |
+| Wait for admission (result, PCS) | none |
 
 These are the limits of `wqc-p2p-proxy`. The largest body a node sends is the result
 of a 20-qubit scalar or expectation leaf (dispatched with wide leaves on,
@@ -107,6 +108,15 @@ about 0.5 MB of proof. A node reports a larger result as a failure, and a larger
 leaf PCS as refused. The bytes past the first 256 KiB of each stream also come out
 of a shared budget (`WQC_P2P_INBOUND_BUDGET_MIB`, 64 by default) of which one peer
 may hold half; a stream waits for it rather than being dropped, within the 300 s.
+
+A result or PCS body past its first 256 KiB also waits for the orchestrator to admit
+it. The orchestrator admits these bodies oldest first, by the memory it can spare;
+until then the stream is left unread, so flow control holds the node's write. The
+wait has no time limit, and the 30 s and 300 s limits start again once the body is
+admitted. Nothing is refused: a node needs nothing new, and if its write times out
+meanwhile, its outbox sends the result again. While a node's result waits for
+admission or is being handled, the orchestrator does not time the node out for the
+sub-task, for up to 30 minutes past its deadline.
 
 Many peer ids could together hold every stream and the whole budget. So when the
 orchestrator sends a peer a dispatch (`/wqc/tensor-dispatch/1.0.0`) or a PCS request
