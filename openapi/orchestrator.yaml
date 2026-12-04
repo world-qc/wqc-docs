@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
@@ -1052,7 +1052,10 @@ components:
         Each slice of the result manifest carries `sample_result` for
         `sample_counts`, `expectation_result` and `complex_result` for
         `expectation`, and `complex_result` for `statevector_scalar`. A
-        `sample_counts` slice has no `complex_result`.
+        `sample_counts` slice has no `complex_result`. A `sample_counts`
+        slice whose counts a v2 leaf proves carries `distribution_bound:
+        true` and `distribution_scheme: sv_stark_v2`; a v1 slice carries
+        neither, since its proof does not bind the counts to the circuit.
 
         Measurement basis, `counts` key order, and what the STARK binds in
         each mode: see
