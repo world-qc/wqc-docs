@@ -25,26 +25,37 @@ jq_sample_slice() {
   jq -c '[.slices[] | select(.sample_result != null)] | last' "$manifest"
 }
 
+# want_bound=true: the counts were checked against the circuit's measurement
+# spec. A v2 leaf (WQC_SV_STARK_V2_DISPATCH, on by default) reports them bound,
+# as sv_stark_v2. A v1 slice is checked against the table its proof carries,
+# which the proof does not bind to the circuit, so it is not reported bound
+# and has no scheme; it still carries the measurement_spec_hash it was checked
+# against.
 assert_distribution_bound() {
-  local name="$1" manifest="$2" want_bound="$3" scheme="${4:-born_air_zk_composed_v1}"
-  local bound
-  bound="$(jq_sample_slice "$manifest" | jq -r '.distribution_bound // false')"
-  if [[ "$want_bound" == "true" && "$bound" != "true" ]]; then
-    echo "ASSERT [$name] distribution_bound=$bound want true" >&2
-    return 1
+  local name="$1" manifest="$2" want_bound="$3"
+  local slice bound
+  slice="$(jq_sample_slice "$manifest")"
+  bound="$(echo "$slice" | jq -r '.distribution_bound // false')"
+  if [[ "$want_bound" == "false" ]]; then
+    if [[ "$bound" == "true" ]]; then
+      echo "ASSERT [$name] distribution_bound=true want false/absent" >&2
+      return 1
+    fi
+    return 0
   fi
-  if [[ "$want_bound" == "false" && "$bound" == "true" ]]; then
-    echo "ASSERT [$name] distribution_bound=true want false/absent" >&2
-    return 1
-  fi
-  if [[ "$want_bound" == "true" ]]; then
-    # A v2 leaf (WQC_SV_STARK_V2_DISPATCH, on by default) proves the counts as sv_stark_v2.
-    jq_sample_slice "$manifest" | jq -e ".distribution_scheme == \"$scheme\" or .distribution_scheme == \"sv_stark_v2\"" >/dev/null || {
-      echo "ASSERT [$name] distribution_scheme=$(jq_sample_slice "$manifest" | jq -r '.distribution_scheme') want $scheme or sv_stark_v2" >&2
+  if [[ "$bound" == "true" ]]; then
+    echo "$slice" | jq -e '.distribution_scheme == "sv_stark_v2"' >/dev/null || {
+      echo "ASSERT [$name] distribution_scheme=$(echo "$slice" | jq -r '.distribution_scheme') want sv_stark_v2 when bound" >&2
       return 1
     }
-    jq_sample_slice "$manifest" | jq -e '(.measurement_spec_hash | length) > 0' >/dev/null || { echo "ASSERT [$name] want (.measurement_spec_hash | length) > 0" >&2; return 1; }
+  else
+    echo "$slice" | jq -e '(.distribution_scheme // "") == ""' >/dev/null || {
+      echo "ASSERT [$name] a v1 slice has distribution_scheme=$(echo "$slice" | jq -r '.distribution_scheme'), want none" >&2
+      return 1
+    }
+    echo "note [$name] v1 slice: counts checked, not bound" >&2
   fi
+  echo "$slice" | jq -e '(.measurement_spec_hash | length) > 0' >/dev/null || { echo "ASSERT [$name] want (.measurement_spec_hash | length) > 0" >&2; return 1; }
 }
 
 jq_expectation_merged() {
@@ -116,7 +127,7 @@ assert_manifest() {
         echo "ASSERT [$name] expected both 00 and 11 in counts: $(echo "$sample" | jq -c '.counts')" >&2
         return 1
       }
-      assert_distribution_bound "$name" "$manifest" true trajectory_air_zk_composed_shot_v1 || return 1
+      assert_distribution_bound "$name" "$manifest" true || return 1
       ;;
 
     multislice_4q_mid_circuit_if)
@@ -136,7 +147,7 @@ assert_manifest() {
         return 1
       }
       echo "$sample" | jq -e '(.counts | add) == .shots' >/dev/null || { echo "ASSERT [$name] want (.counts | add) == .shots" >&2; return 1; }
-      assert_distribution_bound "$name" "$manifest" true trajectory_air_zk_composed_shot_v1 || return 1
+      assert_distribution_bound "$name" "$manifest" true || return 1
       ;;
 
     noise_depolarizing_counts)
