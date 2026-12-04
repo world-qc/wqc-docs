@@ -600,12 +600,14 @@ Key research and optimization priorities include:
 
 ## Appendix B. Normative Binary Wire Layouts
 
-All string fields are NUL-terminated UTF-8 sequence bytes. Multi-byte integers are encoded in Little-Endian (LE) format.
+A field written `<name\0>` is UTF-8 followed by one NUL byte. The leading `sub_task_id` of a leaf proof has no NUL: the verifier knows it and reads that many bytes. Multi-byte integers and floats are Little-Endian (LE). A tail is its marker, `<len: u32 LE>`, and `len` bytes of payload.
+
+These layouts are the v1 leaves' (§2.4, §6.1–§6.3, §7.2–§7.4). A state-vector leaf (§6.4–§6.7) does not use them: its proof is `wqc-sv-stark`'s ([`p2p-protocols.md`](p2p-protocols.md) §7).
 
 ### B.1 v1 Unitary Proof Format (Embedded Trace)
 
 ```
-<sub_task_id\0>
+<sub_task_id>                                  (no NUL)
 <_M31_QUANTUM_AIR_V1_>
 <circuit_id\0><node_id\0><slice_id\0><output_hash\0>
 [optional terminal_statevector_digest\0]
@@ -616,13 +618,14 @@ All string fields are NUL-terminated UTF-8 sequence bytes. Multi-byte integers a
 <air_sum: u32 LE>
 <boundary_v0_re: u32 LE><boundary_v0_im: u32 LE>
 <boundary_v1_re: u32 LE><boundary_v1_im: u32 LE>
+[optional _M31_DIST_V2_ tail (B.4) or _M31_TRAJ_V2_ tail (B.5)]
 
 ```
 
 ### B.2 v2 Unitary Proof Format (Plonky3 STARK)
 
 ```
-<sub_task_id\0>
+<sub_task_id>                                  (no NUL)
 <_M31_PLONKY3_STARK_V2_>
 <circuit_id\0><node_id\0><slice_id\0><output_hash\0>
 [optional terminal_statevector_digest\0]
@@ -630,6 +633,7 @@ All string fields are NUL-terminated UTF-8 sequence bytes. Multi-byte integers a
 [optional SEC1<security_level>\0]
 <proof_len: u32 LE>
 <proof: postcard-encoded p3_uni_stark::Proof>
+[optional _M31_DIST_V2_ tail (B.4) or _M31_TRAJ_V2_ tail (B.5)]
 
 ```
 
@@ -653,12 +657,24 @@ All string fields are NUL-terminated UTF-8 sequence bytes. Multi-byte integers a
 
 ```
 <_M31_DIST_V2_>
-<seed: u64 LE>
-<shots: u32 LE>
-<measurement_spec_hash: 64 ASCII hex chars>
-<probability_digest: 32 bytes SHA3-256>
-<probabilities: f64 LE array of size 2ⁿ>
-[optional _M31_BORN_TAIL_V1_ tail]
+<len: u32 LE>
+payload (len bytes):
+  <sample_seed: u64 LE>
+  <shots: u64 LE>
+  <measurement_spec_hash\0>
+  <probability_digest\0>                       (SHA3-256, 64 hex chars)
+  <outcome_count: u32 LE>
+  for each outcome, keys strictly ascending:
+    <outcome_key\0><probability: f64 LE>
+  [optional Born binding, present when payload bytes remain:
+    <qubit_count: u32 LE>
+    <classical_bit_count: u32 LE>
+    <measure_count: u32 LE>
+    for each measure, in program order: <qubit: u32 LE><cbit: u32 LE>
+    <amplitude_count: u32 LE>
+    for each amplitude: <re: f64 LE><im: f64 LE>
+    <terminal_statevector_digest\0>]
+[optional _M31_BORN_TAIL_V1_ <len: u32 LE> <Born STARK transcript>]
 
 ```
 
@@ -666,16 +682,37 @@ All string fields are NUL-terminated UTF-8 sequence bytes. Multi-byte integers a
 
 ```
 <_M31_TRAJ_V2_>
-[optional unitary_link_digest: 64 ASCII hex chars\0]
-<event_count: u32 LE>
-for each event:
-  <measured_qubit: u32 LE>
-  <outcome: u32 LE>
-  <pre_measure_state_digest: 32 bytes>
-  <p0: u32 LE fixed-point><p1: u32 LE fixed-point>
-[optional _M31_TRAJ_STARK_V1_ tail]
+<len: u32 LE>
+payload (len bytes):
+  <sample_seed: u64 LE>
+  <shots: u64 LE>
+  <measurement_spec_hash\0>
+  <trajectory_digest\0>                        (SHA3-256, 64 hex chars)
+  <qubit_count: u32 LE>
+  <unitary_link_digest\0>                      (empty when absent)
+  <shot_count: u32 LE>
+  for each shot:
+    <shot_index: u64 LE><shot_seed: u64 LE>
+    <final_outcome\0>
+    <classical_bit_count: u32 LE><classical_bits: 1 byte each>
+    <event_count: u32 LE>
+    for each event:
+      <gate_index: u32 LE><qubit: u32 LE><cbit: u32 LE>
+      <p0: f64 LE><p1: f64 LE>
+      <outcome: u8>
+      <pre_measure_statevector_digest\0>
+  <witness_count: u32 LE>
+  for each marginal witness:
+    <qubit: u32 LE>
+    <reference_p0: f64 LE><reference_p1: f64 LE>
+    <amplitude_count: u32 LE>
+    for each amplitude: <re: f64 LE><im: f64 LE>
+    <pre_measure_statevector_digest\0>
+[optional _M31_TRAJ_STARK_V1_ <len: u32 LE> <trajectory STARK bundle>]
 
 ```
+
+A segment with no marginal witnesses and no `unitary_link_digest` is written under `_M31_TRAJ_V1_` instead, with `qubit_count`, `unitary_link_digest`, each event's `pre_measure_statevector_digest`, and the witness list left out.
 
 ### B.6 Aggregation Tail Format (v4)
 
