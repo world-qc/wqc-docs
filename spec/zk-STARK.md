@@ -500,6 +500,8 @@ The verifier rebuilds the tree from the leaves' circuits: for each leaf it deriv
 
 A v2 task today has one leaf ([`p2p-protocols.md`](p2p-protocols.md) §6.1), the tail when its circuit is cut (§6.7; the leaves JSON then gives the cut and the segment index of the leaf), so its root is one layer (about 195 KB at `low`), verified in about 4 s. The root is the task's proof root for the manifest and settlement like a v3 / v6 root (`wrap_root_hash` is the Keccak of its bytes), with one difference: it binds nothing beyond the leaf statements, so the manifest is matched against them by the verifier, outside the proof, where a v3 / v6 root carries `manifest_root_hash` in its statement. Its SNARK wrap is specified in [`zk-SNARK.md`](zk-SNARK.md) §11; validity-proof settlement wraps v2 roots on SettlementV4 only, and keeps tasks on v1 on SettlementV2 / V3.
 
+A proof's bytes do not identify it. The recursion proof carries `stark_common`, metadata the verifier ignores (it uses its own relation and preprocessing commitment), so whoever holds a valid leaf or root proof can re-encode it into other bytes that still verify for the same statement. `proof_root_hash` and `wrap_root_hash` name the bytes the orchestrator verified and stored, not the statement. Nothing uses them, or a leaf proof's hash, to tell whether a statement was already proved.
+
 ---
 
 ## 9. Soft Operational Bounds
