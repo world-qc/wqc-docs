@@ -138,7 +138,8 @@ accepted its bid (`InboundOk`: the bid was signed by a registered operator with 
 stake) or sent it a dispatch. Once the 512 streams are taken, known peers open up to
 256 more, at most 32 each. The limits per address and the stream rate count only
 unknown peers, so other ids on a node's address do not hold it back; a connection past
-the 8 of its address is closed. Nodes behind one NAT share their address's allowance
+the 8 of its address is closed. A peer's open connections stop counting once it is
+known, and a peer that reconnects keeps its stream rate. Nodes behind one NAT share their address's allowance
 until a bid of theirs is accepted. A node needs nothing new for this.
 
 ### 2.3 Orchestrator to node
@@ -475,7 +476,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
 | `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 | `1 << 12` | noisy terminal samples | `NOISY_TERMINAL_SAMPLES` | the task is noisy `sample_counts` whose circuit measures only at the end ([`circuit-payload.md`](circuit-payload.md) §6): a core without it returns the counts without the noise, and its vote would disagree |
-| `1 << 13` | signed dispatch | — (set on every bid) | every task: a node without it checks only the v1 `signature`, which leaves fields unsigned or ambiguous (§3.1). A dispatch carries `signature_v2` (§3.2), and the node refuses one without it |
+| `1 << 13` | signed dispatch | — (set on every bid) | every task announcement (PCS open-call bids, §9, carry no `required_features`): a node without it checks only the v1 `signature`, which leaves fields unsigned or ambiguous (§3.1). A dispatch carries `signature_v2` (§3.2), and the node refuses one without it |
 
 Bit 2 is reserved by the orchestrator for noise channels: noise written into the circuit
 itself, as gates. No node sets it yet. Bit 12 is not that: it says the core samples a
