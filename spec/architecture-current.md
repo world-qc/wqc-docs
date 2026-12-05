@@ -183,15 +183,18 @@ economics receipt is published.
    At `required_votes = 2` the per-slice coefficient is `1.4 × TotalFee`. `normal` and `high` share that vote count; `high` TotalFee is 2× `normal`, so escrow is 2×. Settlement debits use the same `fri_bps`. Default `WQC_ESCROW_SAFETY_BPS=10000` (no margin).
 2. **Submit** — client sends `client_id` (required when `WQC_CLIENT_BILLING=1`); orchestrator locks escrow from `economy:client:{id}:balance`. BaseFee is **locked per task**.
 3. **Accrue** — quorum / PCS / straggler / trap debit client escrow and credit operator balances. Each credit is what the debit took: never more than the escrow holds. Amounts come from the dispatched sub-task, not from the node's `work_report`. A scalar task quoted on an exact tree's peak keeps that peak on its escrow (`quote_peak_bytes`), and a sub-task dispatched without the tree is priced on it, so settlement uses the quote's VRAM; a trap is priced on its own circuit. The credited operator is the one recorded on the assignment's stake reservation; a PCS reward paid after release goes to the peer's bound operator. A slash takes up to the sub-task's `TotalFee` from that operator's balance and forfeits the reservation from its stake. Both amounts are burned (`economy:burn_total`, settlement log `burn` with reason `slash` / `stake_forfeit`), in one transaction with the slash itself.
-4. **Finalize** — after `WQC_STRAGGLER_GRACE_SECS`, settle pending burns, refund unused escrow, upload economics receipt.
+
+   Each payment is one Redis transaction: its paid-once marker (PCS, trap), a straggler's draw on the sub-task's deferred burn, the escrow debit, the operator's credit, the receipt's records and the settlement log lines. A failure leaves none of it done, so the escrow is never debited for a credit that did not happen. When one payment or slash of a resolved slice fails, the others are still made and the task still finalizes.
+4. **Finalize** — after `WQC_STRAGGLER_GRACE_SECS`, settle pending burns, refund unused escrow, upload economics receipt. Each sub-task's burn settles in one transaction (the pending burn, `economy:burn_total`, the escrow debit, the receipt's record). If any does not settle, finalize stops before the refund: the burns left are still pending and their share still in the escrow, which stays locked for the sweeper.
 5. **Sweep** — every minute, an escrow sweeper settles what step 4 could not: a restart during the grace, a failed refund, or a finalize that stopped. It goes through the locked-escrow index (`economy:escrow:locked`) and acts only on escrows locked over 10 minutes ago:
    - **Task meta gone, task not in flight:** settle its burns and refund it. No receipt is written. A failed refund is retried on the next sweep.
    - **Task `completed` or `failed`, with no meta write for the grace + 2 minutes:** run step 4.
    - **Task `finalizing` with no meta write for an hour, and no finalize holding its claim:** retry once. If it is still stuck an hour later, fail the task and refund it.
+   - **Escrow released, task `completed` or `failed` with no receipt:** run step 4 again, which writes the receipt from the refund the release recorded.
 
    A finalize that stops before the task is completed gives its claim back. So a held claim means a finalize is still running, and the sweeper never removes one. The same sweep releases, without forfeit, stake reservations whose task finished more than the grace ago, or is gone.
 
-   Step 4 writes the receipt only with the refund it made itself. If the refund fails, or was made earlier, it writes none; a failed refund leaves the escrow locked for the sweeper.
+   Step 4 writes the receipt with the refund the release made and recorded in the escrow meta (`refunded_pwqc`), whether that release was its own or an earlier finalize's whose receipt was not written. A failed refund writes none and leaves the escrow locked for the sweeper; an escrow released without a recorded refund gets no receipt.
 
 Global BaseFee adjusts on each submit from queue depth (`subtasks:active`):
 
@@ -204,7 +207,7 @@ clamped to [WQC_BASE_FEE_MIN, WQC_BASE_FEE_MAX]
 Stored in Redis `economy:base_fee`.
 
 PCS payout is credited when a **verified** leaf PCS bundle is stored (`VerifyLeafPcsBundle`).
-Composer fallback pays `R_pcs` to `WQC_COMPOSER_OPERATOR_ID` once per slice (SETNX marker).
+Composer fallback pays `R_pcs` to `WQC_COMPOSER_OPERATOR_ID` once per slice (the same marker, taken in the payment's transaction).
 
 **Identities:** Node Key `nk_…` → Ed25519 operator → `operator_id` = sha256(pubkey).
 Rewards credit `operator_id`, not `nk_` and not libp2p `peer_id`. See [`economics.md`](economics.md) §4.
@@ -221,13 +224,13 @@ Rewards credit `operator_id`, not `nk_` and not libp2p `peer_id`. See [`economic
 | `economy:peer_operator:{peer_id}` | Maps libp2p peer → operator_id. Written only for a bid that passed its signature and stake checks |
 | `economy:client:{client_id}:balance` | Client pWQC balance |
 | `economy:task:{task_id}:escrow` | Locked pWQC remaining |
-| `economy:task:{task_id}:escrow_meta` | JSON: client_id, base_fee_swqc, status, quote_peak_bytes (the contraction-tree peak the quote priced VRAM on) |
-| `economy:escrow:locked` | ZSET of locked escrows (`task_id`, score = lock time). Lock adds and refund removes it, in the same transaction; the sweeper reads it (§4.1 step 5) |
+| `economy:task:{task_id}:escrow_meta` | JSON: client_id, base_fee_swqc, status, refunded_pwqc (what the release gave back), quote_peak_bytes (the contraction-tree peak the quote priced VRAM on) |
+| `economy:escrow:locked` | ZSET of locked escrows (`task_id`, score = lock time). Lock adds it in the same transaction; a released escrow stays until the sweeper finds its task's receipt (§4.1 step 5) |
 | `economy:task:{parent_task_id}:slice_economics` | HASH sub_task_id → per-slice economics JSON |
 | `economy:task:{parent_task_id}:trap_rewards` | pWQC paid to the task's trap sub-tasks (the receipt's `rewards_trap_pwqc`) |
 | `economy:task:{parent_task_id}:burn_pending_subtasks` | SET of sub-task IDs with pending burn; added in one step with the sub-task's `burn_pending` |
-| `economy:task:{parent_task_id}:composer_pcs:{sub_task_id}` | SETNX marker that pays a sub-task's `R_pcs` once: to the node or open-call builder that delivered its leaf PCS, or to the composer's fallback (the name predates the node's use) |
-| `economy:subtask:{sub_task_id}:burn_recorded` | SETNX marker; burn counted once per sub-task |
+| `economy:task:{parent_task_id}:composer_pcs:{sub_task_id}` | Marker, taken in the payment's transaction, that pays a sub-task's `R_pcs` once: to the node or open-call builder that delivered its leaf PCS, or to the composer's fallback (the name predates the node's use) |
+| `economy:subtask:{sub_task_id}:burn_recorded` | Marker set in the burn's settlement; burn counted once per sub-task |
 | `economy:subtask:{sub_task_id}:burn_pending` | Deferred burn budget remaining (pWQC string) |
 | `economy:base_fee` | Current dynamic BaseFee (sWQC/gas) |
 | `economy:burn_total` | Cumulative burn pWQC, including what slashes and forfeits confiscate |
