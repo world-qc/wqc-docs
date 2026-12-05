@@ -103,6 +103,7 @@ sender may see nothing more than a failed or unanswered stream.
 | Inbound connections of unknown peers, per address (an IPv6 /64) | 8 |
 | Open streams of unknown peers, per address | 64 |
 | New streams of an unknown peer | 10 a second, after a burst of 64 |
+| Inbound connections of one peer, known or not | 8 |
 | Wait for admission (result, PCS) | none |
 
 These are the limits of `wqc-p2p-proxy`. The largest body a node sends is the result
@@ -135,11 +136,13 @@ dispatch takes the ordinary limits.
 A peer id also costs nothing when it bids, so the proxy remembers which peers the
 orchestrator has dealt with. A peer is known for 24 hours after the orchestrator
 accepted its bid (`InboundOk`: the bid was signed by a registered operator with free
-stake) or sent it a dispatch. Once the 512 streams are taken, known peers open up to
+stake) or sent it a sub-task or a PCS request. A PCS open call (§9) goes to every
+connected peer and makes none of them known. Once the 512 streams are taken, known peers open up to
 256 more, at most 32 each. The limits per address and the stream rate count only
 unknown peers, so other ids on a node's address do not hold it back; a connection past
 the 8 of its address is closed. A peer's open connections stop counting once it is
-known, and a peer that reconnects keeps its stream rate. Nodes behind one NAT share their address's allowance
+known, and a peer that reconnects keeps its stream rate. The proxy keeps the rates of
+16,384 unknown peers; past that, it forgets the one used longest ago. Nodes behind one NAT share their address's allowance
 until a bid of theirs is accepted. A node needs nothing new for this.
 
 ### 2.3 Orchestrator to node
