@@ -164,6 +164,10 @@ These rules are shared by all payload layouts in §3.2:
 - `int64` fields are two's complement.
 - Field order is exactly as listed. There is no separator between fields, so the layouts
   are only unambiguous because the field set is fixed.
+- The v1 `SubTask` dispatch layout breaks the last rule: its optional fields are omitted
+  when zero without a mark, so a dispatch with only `mps_time_split` 120 and one with only
+  `deadline_secs` 120 sign the same bytes. Its `signature_v2` layout marks every optional
+  field and gives every string a length.
 
 ### 3.2 Signed payload layouts
 
@@ -309,6 +313,52 @@ only to nodes whose bid carries `supported_features` bit 3 (below).
 bit 11, a dispatch without it stays byte-identical, and an older node rejects the
 signature of one with it.
 
+`noise_model`, `measurement_spec_hash` and `sv_leaf_qubits` are not in this layout. A
+node does not read the last two (its core computes the measurement spec from the signed
+circuit), but `noise_model` changes what it computes (bit 12). The v1 layout also reads
+more than one way (§3.1). So a dispatch to a node whose bid carries bit 13 is also signed
+over the layout below, in `signature_v2`:
+
+```
+domain               "wqc-dispatch-v2" (15 bytes)
+task_id              uint32 BE length + bytes
+parent_task_id       uint32 BE length + bytes
+circuit_id           uint32 BE length + bytes
+slice_id             uint32 BE length + bytes
+qubit_count          uint32 BE
+original_qubit_count uint32 BE
+required_votes       uint32 BE
+assignments_count    uint32 BE
+  for each assignment:
+    edge_id          uint32 BE length + bytes
+    value            uint8
+circuit_json         uint32 BE length + bytes (as in v1)
+mps_max_bond_dim     uint32 BE
+output_mode          uint32 BE length + bytes
+shots                uint64 BE
+classical_bit_count  uint32 BE
+sample_seed          uint64 BE
+observables_json     uint32 BE length + bytes (as in v1)
+mps_site_order       uint32 BE count + count x uint32 BE
+security_level       uint32 BE length + bytes
+mps_time_split       uint32 BE   (0 when none)
+contraction_tree     uint8 1 + uint32 BE length + JSON (as in v1), or uint8 0
+sv_leaf_rows         uint64 BE   (0 on a v1 leaf)
+sv_segment           uint8 1 + cut count, each cut, index (uint32 BE each), or uint8 0
+deadline_secs        uint32 BE   (0 when none)
+noise_model          uint8 0 when absent; else uint8 1, uint8 flags
+                     (1 depolarizing_p, 2 readout_error), then each flagged value's
+                     IEEE 754 bits as uint64 BE, in that order
+```
+
+The noise values are signed as bits, not JSON, so the two sides need not write the
+numbers alike. A node with bit 13 verifies `signature_v2` only and refuses a dispatch
+without it; stripping it, or changing any field it covers, fails. The orchestrator still
+sends `signature` over the v1 layout, which such a node does not read. A node without
+bit 13 is sent no `signature_v2` and verifies `signature` as before. A node with bit 13
+therefore needs an orchestrator that sends `signature_v2`: deploy the orchestrator
+first.
+
 **`PcsRequest`** — signed by the orchestrator:
 
 ```
@@ -412,6 +462,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
 | `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 | `1 << 12` | noisy terminal samples | `NOISY_TERMINAL_SAMPLES` | the task is noisy `sample_counts` whose circuit measures only at the end ([`circuit-payload.md`](circuit-payload.md) §6): a core without it returns the counts without the noise, and its vote would disagree |
+| `1 << 13` | signed dispatch | — (set on every bid) | never yet; a dispatch to a node whose bid sets it carries `signature_v2` (§3.2), and the node refuses one without it |
 
 Bit 2 is reserved by the orchestrator for noise channels: noise written into the circuit
 itself, as gates. No node sets it yet. Bit 12 is not that: it says the core samples a
@@ -548,7 +599,8 @@ accepted, and would be timed out on it.
     "noise_model": null,
     "security_level": "low"
   },
-  "signature": "<base64 ed25519>"
+  "signature": "<base64 ed25519>",
+  "signature_v2": "<base64 ed25519>"
 }
 ```
 
