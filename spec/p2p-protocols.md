@@ -98,7 +98,11 @@ sender may see nothing more than a failed or unanswered stream.
 | Whole body | 300 s |
 | Open streams per peer | 32 |
 | Open streams, all peers | 512 |
+| More open streams of known peers, once the 512 are taken | 256 |
 | Reserved streams per peer (expected answers) | 4 |
+| Inbound connections of unknown peers, per address (an IPv6 /64) | 8 |
+| Open streams of unknown peers, per address | 64 |
+| New streams of an unknown peer | 10 a second, after a burst of 64 |
 | Wait for admission (result, PCS) | none |
 
 These are the limits of `wqc-p2p-proxy`. The largest body a node sends is the result
@@ -127,6 +131,15 @@ reserved budget (`WQC_P2P_RESERVED_BUDGET_MIB`, 64 by default) of which one peer
 hold one largest body. Each expectation admits one stream, whether the body then
 arrives or not. A node needs nothing new for this; a second answer to the same
 dispatch takes the ordinary limits.
+
+A peer id also costs nothing when it bids, so the proxy remembers which peers the
+orchestrator has dealt with. A peer is known for 24 hours after the orchestrator
+accepted its bid (`InboundOk`: the bid was signed by a registered operator with free
+stake) or sent it a dispatch. Once the 512 streams are taken, known peers open up to
+256 more, at most 32 each. The limits per address and the stream rate count only
+unknown peers, so other ids on a node's address do not hold it back; a connection past
+the 8 of its address is closed. Nodes behind one NAT share their address's allowance
+until a bid of theirs is accepted. A node needs nothing new for this.
 
 ### 2.3 Orchestrator to node
 
@@ -357,7 +370,7 @@ without it; stripping it, or changing any field it covers, fails. The orchestrat
 sends `signature` over the v1 layout, which such a node does not read. A node without
 bit 13 is sent no `signature_v2` and verifies `signature` as before. A node with bit 13
 therefore needs an orchestrator that sends `signature_v2`: deploy the orchestrator
-first.
+first. Every task now asks for bit 13 (§4), so a node without it no longer bids.
 
 **`PcsRequest`** — signed by the orchestrator:
 
@@ -462,7 +475,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 10` | signed capacity | — (set on every bid; the bid then carries `signature_v2`, §3.2) | never yet; an orchestrator refuses a bid that sets it without a valid `signature_v2` |
 | `1 << 11` | dispatch deadline | — (set on every bid) | never; a dispatch to a node whose bid sets it carries `deadline_secs` (§6) |
 | `1 << 12` | noisy terminal samples | `NOISY_TERMINAL_SAMPLES` | the task is noisy `sample_counts` whose circuit measures only at the end ([`circuit-payload.md`](circuit-payload.md) §6): a core without it returns the counts without the noise, and its vote would disagree |
-| `1 << 13` | signed dispatch | — (set on every bid) | never yet; a dispatch to a node whose bid sets it carries `signature_v2` (§3.2), and the node refuses one without it |
+| `1 << 13` | signed dispatch | — (set on every bid) | every task: a node without it checks only the v1 `signature`, which leaves fields unsigned or ambiguous (§3.1). A dispatch carries `signature_v2` (§3.2), and the node refuses one without it |
 
 Bit 2 is reserved by the orchestrator for noise channels: noise written into the circuit
 itself, as gates. No node sets it yet. Bit 12 is not that: it says the core samples a
