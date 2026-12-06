@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-03
-- **Verified against:** `wqc-orchestrator@2a0783c` `wqc-core@40dc519` on `main` (§5 and §6, a noisy `sample_counts` circuit is sampled per shot, at most 20 qubits, its shot time by width, bit 12). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task); `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified:** 2026-12-06
+- **Verified against:** `wqc-core@d414fe2` on `main` (§6 a readout error flips the recorded bit only; the depolarizing Pauli). Prior snapshot: `wqc-orchestrator@2a0783c` `wqc-core@40dc519` on `main` (§5 and §6, a noisy `sample_counts` circuit is sampled per shot, at most 20 qubits, its shot time by width, bit 12); `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task); `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -239,6 +239,16 @@ Other output modes ignore it.
 | `readout_error` | Probability of a classical bit flip after each `MEASURE` |
 
 Both are probabilities in `[0, 1]`.
+
+- **Depolarizing.** After each single-qubit gate (`H`, `X`, `Y`, `Z`, `S`, `T`, `RX`, `RY`,
+  `RZ`, including one inside an `IF` that fires), with probability `depolarizing_p` the shot
+  applies `X`, `Y` or `Z` to that qubit, each with probability 1/3. Multi-qubit gates add no
+  noise.
+- **Readout error.** The qubit collapses onto the outcome it measured. With probability
+  `readout_error` the classical bit records the other value. `IF` and the counts read the
+  recorded bit. The qubit's state, and any qubit entangled with it, follow the measured
+  outcome. On a Bell pair, each bit flips on its own, so the two bits disagree with
+  probability `2p(1-p)`.
 
 Noise is **not bound into the STARK**. A noisy run downgrades the distribution binding to
 unbound, so the transcript no longer certifies the histogram. Treat `noise_model` as a
