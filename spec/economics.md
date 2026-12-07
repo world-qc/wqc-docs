@@ -69,10 +69,9 @@ PCS delivery may be: the nominated leaf-proof winner, an open-call spill builder
 | Quorum majority | `R_compute` | 20% reserved; settled at task finalize |
 | PCS delivery | `R_pcs` | none |
 | Straggler (correct late result) | 5% of the slice's canonical `R_compute` | paid from deferred burn |
-| Trapdoor pass | 50% of the trap sub-task's own `R_compute`, to each node of its group | none; paid from the escrow's trap share (§3.1) |
 | Slash | the slashed operator's balance loses up to the sub-task's `TotalFee`, and its stake reserved for the assignment is forfeited | everything confiscated is burned |
 
-Every amount in this table is computed from the dispatched sub-task (§2), never from a worker's report. A reward or slash on a sub-task goes to the operator whose stake was reserved when it was dispatched, whatever operator the worker's later bids name (§4). A trap sub-task (trapdoor audit) is a golden circuit of one gate on one qubit, with the parent's output mode, shots and observables, and its `R_compute` is computed from that. A scalar task gets at most one trap, sent to a group of `required_votes` + ⌈`required_votes`/2⌉ nodes, like any sub-task. Only scalar tasks get traps (not `sample_counts` or `expectation`). Straggler bonuses use the **canonical** slice `R_compute`. Effective burn may be **below 20%** when stragglers are paid from the reserve; the client is still charged the 20% portion exactly once (as payout or burn).
+Every amount in this table is computed from the dispatched sub-task (§2), never from a worker's report. A reward or slash on a sub-task goes to the operator whose stake was reserved when it was dispatched, whatever operator the worker's later bids name (§4). A spot check ([`architecture.md`](architecture.md) §5) is the orchestrator's own recomputation of a dispatched slice: it pays no reward and holds no share of the escrow. A node whose vote is off the reference is slashed (row above) and banned, and its vote is not counted. Straggler bonuses use the **canonical** slice `R_compute`. Effective burn may be **below 20%** when stragglers are paid from the reserve; the client is still charged the 20% portion exactly once (as payout or burn).
 
 ### 2.2 Accrual vs chain settlement
 
@@ -96,12 +95,10 @@ Off-chain ledgers (testnet Redis) may **accrue** rewards at quorum / PCS / strag
 estimated_slices = 1                  (2^30, and rejected, for a scalar that cannot run as one leaf)
 TotalFee         = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
 per_slice        = TotalFee × (0.40×required_votes + 0.40 + 0.20)
-trap             = TotalFee_trap × 0.40 × 0.50 × (required_votes + ⌈required_votes/2⌉)
-                   (scalar tasks only; 0 for sample_counts and expectation)
-escrow           = (estimated_slices × per_slice + trap) × safety_factor
+escrow           = estimated_slices × per_slice × safety_factor
 ```
 
-`TotalFee_trap` is the TotalFee of the task's trap sub-task (§2.1) at the task's BaseFee and `fri_bps`. Escrow holds one trap, since a task gets at most one, and every node of the trap's group is paid if it passes. A task that gets no trap has its trap share refunded with the rest.
+Escrow holds nothing for spot checks, which the orchestrator computes itself (§2.1).
 
 Slicing fixes only wires no gate touches, each with its `0` branch, so every task is one leaf ([`mps-scalar.md`](mps-scalar.md) §4) and `estimated_slices` is 1. For `sample_counts` and `expectation` the leaf is priced at a compact width of at most 26 qubits (the slice scheduler's dense width, implementation default). A scalar task (`statevector_scalar`, or empty `output_mode`) is priced at a stand-in width of 2048 qubits (one χ=128 MPS in 1 GiB) when no circuit is given. With a circuit whose exact tree (state or network) fits, `estimated_slices` is 1 and `VRAM_MiB` is the tree peak ([`contraction-tree.md`](contraction-tree.md)); that quote is not saturated, including when the MPS rules would reject the circuit. Otherwise, with a circuit, `estimated_slices` follows the MPS rules of [`mps-scalar.md`](mps-scalar.md) §§4–5, and is 1 or a rejection. On the MPS path, and only on it, the node is given the parent site order: fixed qubits are removed and the survivors are packed into the compact register. It does not recompute a new order on the pruned circuit. A tree dispatch leaves `mps_site_order` empty. A cut crossed by w two-qubit gates, with m sites on its smaller side, has width `2^min(w, m)`. A one-site side stays at width 2 however many gates touch that qubit. The estimate is 1 when the wires a gate touches fit in 2048 qubits and every cut is within χ=128, for example a nearest-neighbor chain, or when the register fits and a time split keeps both halves under the overlap budget (χ≤16, or ≤8 with swap margin). Otherwise it is 2^30, and the quote or submit is rejected; fixing a touched wire would drop its gates, and fixing an idle wire does not narrow a cut. The estimate also refuses more than 100000 gates or 4096 qubits, and reports 2^30. The quote gate and qubit check applies to every output mode. Stragglers do not increase the escrow bound; they draw from deferred burn.
 
@@ -130,7 +127,7 @@ Testnet may **accrue** the fee, escrow, and ledger rules from §§2–4 off-chai
 
 ### 5.1 Economics receipt
 
-After finalize, an economics receipt commits to escrow locked / debited / refunded, burns, rewards, per-slice breakdown, the rewards paid to trap sub-tasks (not slices, so the slices' rewards plus these add up to the payees'), and the **payees** (each rewarded operator once, with its total reward, ordered by `operator_id`), hashed (SHA3-256) separately from the compute manifest. The receipt is published with its `receipt_hash` field empty, and the hash is over exactly the published bytes, so a checker hashes the file as downloaded. With on-chain settlement each payee carries its payout binding on the settle chain as it is at finalize (address, nonce, the operator's public key and signature), and settlement pays exactly the payees at those addresses; a later change of address does not apply to the task. The reward of an operator without a binding at finalize is refunded to the client: that operator is not a payee, and the receipt lists it with its amount (`unbound_payees`) and the total (`unbound_refund_pwqc`, included in the refund). The hash is what settlement references.
+After finalize, an economics receipt commits to escrow locked / debited / refunded, burns, rewards, per-slice breakdown, and the **payees** (each rewarded operator once, with its total reward, ordered by `operator_id`), hashed (SHA3-256) separately from the compute manifest. The receipt is published with its `receipt_hash` field empty, and the hash is over exactly the published bytes, so a checker hashes the file as downloaded. With on-chain settlement each payee carries its payout binding on the settle chain as it is at finalize (address, nonce, the operator's public key and signature), and settlement pays exactly the payees at those addresses; a later change of address does not apply to the task. The reward of an operator without a binding at finalize is refunded to the client: that operator is not a payee, and the receipt lists it with its amount (`unbound_payees`) and the total (`unbound_refund_pwqc`, included in the refund). The hash is what settlement references.
 
 ### 5.2 On-chain settlement (decided)
 
@@ -163,8 +160,6 @@ Burn       = 0.0012 WQC
 ```
 
 The same circuit at `high` (`fri_bps = 20000`) has TotalFee $= 0.012$ WQC. At `low` it is $0.003$ WQC. At `ultra` it is $0.015$ WQC.
-
-A trap sub-task (one gate on one qubit, VRAM 1 MiB) also has Gas $= 6$. At `normal` each node that passes it is paid $0.0012$ WQC, and with `required_votes = 2` the group is 3 nodes, so a scalar task's escrow holds a trap share of $0.0036$ WQC.
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 
