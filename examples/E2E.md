@@ -44,6 +44,7 @@ A minimal reference stack matching the container names and ports assumed by the 
 | `wqc-orchestrator-01` | Orchestrator HTTP (`9001` → container `:9000`) |
 | `wqc-p2p-proxy-01` | P2P hub (`4001` tcp/udp) |
 | `wqc-core-01` … `wqc-core-05` | Compute workers (shared UDS volume) |
+| `wqc-core-ref` | The orchestrator's CPU-only `wqc-core` for spot checks (`WQC_CORE_REF_URL`); the orchestrator starts after it is healthy |
 | `wqc-node-01` … `wqc-node-05` | Worker nodes (5 required for full signoff) |
 
 **Layout requirement:** `compose.yml` expects `wqc-docs` alongside separate checkouts of sibling repos (`wqc-core`, `wqc-node`, `wqc-orchestrator`, `wqc-composer`, `wqc-p2p-proxy`, `wqc-stark-engine`) under one parent directory. See the header comment in [`compose.yml`](compose.yml).
@@ -323,6 +324,7 @@ Record results in [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md) (from [`RESUL
 | E2E pass | `PASS [case]` / runner exit 0 |
 | Quorum lock | orchestrator: `quorum locked, starting scheduler` |
 | Quorum agree | `quorum agreement reached` |
+| Spot check | orchestrator: `spot check reference build` at start, `spot check passed` per vote on a small v1 slice; `curl -s "$ORCH_URL/metrics" \| grep spot_checks_total` |
 | Task close | `task consolidated and closed` |
 | Node work | `Worker: Finished task` / `[P2P Result] Delivered` |
 | Quorum stall | `failed to form quorum` or task stuck `pending` with few nodes |
@@ -339,6 +341,8 @@ Record results in [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md) (from [`RESUL
 | manifest URL 404 / `SignatureDoesNotMatch` from host | do not rewrite presigned host alone — use admin `mc cat` with alias credentials |
 | `ASSERT [...] manifest` failed | task completed but wrong physics — see `assert_manifest.sh` |
 | stuck `pending` | orchestrator logs; economy balance; quorum / node count |
+| orchestrator exits at start: `WQC_CORE_REF_URL is not set` | set it (the sample compose does), or `WQC_SPOT_CHECK_PERCENT=0` to run without spot checks |
+| node banned: `Failed spot check` | `wqc-core-ref` and the workers' cores are one image here; after rebuilding `wqc-core`, recreate all of them (`curl -s http://127.0.0.1:3002/sysinfo \| jq -r .core_build` for a worker) |
 | stuck `finalizing` / `phase=composing_proofs` | `wqc-composer-01` up and healthy (`curl -sf http://127.0.0.1:9101/health`); same Redis + bucket as orch |
 | node restart mid-task | worker `/status` → `pending_tasks` / `outbox_pending`; drill `03_node_restart.sh` |
 | orch restart mid-task | health + `/api/v1/p2p/bootstrap`; drill `04_orch_restart.sh` |

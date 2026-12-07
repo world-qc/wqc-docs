@@ -166,6 +166,11 @@ services:
       WQC_BLOB_MAX_BYTES: ${WQC_BLOB_MAX_BYTES:-33554432}
       WQC_COMPOSER_OPERATOR_ID: ${WQC_COMPOSER_OPERATOR_ID:-composer-e2e}
       WQC_COMPOSER_TIMEOUT_SECS: ${WQC_COMPOSER_TIMEOUT_SECS:-14400}
+      # Spot checks: small slices are recomputed by wqc-core-ref, and a vote off
+      # the reference is slashed, banned and not counted. The orchestrator does
+      # not start without the URL; WQC_SPOT_CHECK_PERCENT=0 turns them off.
+      WQC_CORE_REF_URL: ${WQC_CORE_REF_URL-http://wqc-core-ref:3000}
+      WQC_SPOT_CHECK_PERCENT: ${WQC_SPOT_CHECK_PERCENT:-100}
     networks:
       wqc-e2e:
         ipv4_address: 10.0.3.11
@@ -191,6 +196,8 @@ services:
       wqc-s3-storage:
         condition: service_healthy
       wqc-composer-01:
+        condition: service_healthy
+      wqc-core-ref:
         condition: service_healthy
 
   # Remote root STARK composer (required — orch has no in-process compose path).
@@ -264,6 +271,31 @@ services:
         ipv4_address: 10.0.1.11
     command: >
       sh -c "cp /Cargo.lock /app/Cargo.lock 2>/dev/null || true && wqc-core"
+
+  # The orchestrator's own CPU-only wqc-core, which recomputes spot-checked
+  # slices (WQC_CORE_REF_URL). Same image as the nodes' cores, so its results
+  # are theirs.
+  wqc-core-ref:
+    <<: *core-base
+    container_name: wqc-core-ref
+    environment:
+      RUST_BACKTRACE: "1"
+      WQC_CONNECTION_MODE: tcp
+      WQC_TN_BACKEND: cpu
+    mem_limit: 1G
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    networks:
+      wqc-e2e:
+        ipv4_address: 10.0.1.10
 
   wqc-core-02:
     <<: *core-base
