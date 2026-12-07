@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — scalar slice contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-01
-- **Verified against:** `wqc-orchestrator@5cd1f93` `wqc-node@a4f9240` on `main` (a node's bid carries its core's χ limit, and selection skips a node below the χ a slice needs). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§2 a dispatch's χ is the bond its circuit needs; §4, §5.3 and §8 no result sweep truncates). Prior snapshot: `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
+- **Verified:** 2026-12-07
+- **Verified against:** `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@5cd1f93` `wqc-node@a4f9240` on `main` (a node's bid carries its core's χ limit, and selection skips a node below the χ a slice needs). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§2 a dispatch's χ is the bond its circuit needs; §4, §5.3 and §8 no result sweep truncates). Prior snapshot: `wqc-node@ead288b` on `main` (`max_mps_qubits` from 80% of the budget) and `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection). Prior snapshot: `wqc-orchestrator@c306dfe` on `main` (idle-wire scalar slicing). Prior snapshot: `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree` (tree handoff). MPS path prior snapshot: `wqc-orchestrator@220d17f` `wqc-core@7c721e2` `wqc-node@096dcf4` `wqc-stark-engine@12bfb3c`
 - **Audience:** Implementers of the scheduler, node and core; reviewers of quorum and proof claims
 - **Related:** [`circuit-payload.md`](circuit-payload.md) (output modes, determinism), [`contraction-tree.md`](contraction-tree.md) (scalar with an exact tree), [`p2p-protocols.md`](p2p-protocols.md) (wire layouts), [`economics.md`](economics.md) (fees and escrow), [`zk-STARK.md`](zk-STARK.md) (proof format), `wqc-core/doc/tn-engine.md` (module layout, WebGPU, env vars)
 
@@ -32,9 +32,9 @@ live in [`economics.md`](economics.md); the signed dispatch bytes live in
 
 Submit normalizes an empty `output_mode` to `statevector_scalar` before the task
 is stored. Quote already treats that empty mode as `statevector_scalar`, so a
-circuit there can carry a tree. No dispatch carries an empty mode. The sections below are the
-no-tree scalar. Expectation and sample slicing keep the dense compact width, and
-fix only wires no gate touches, as the scalar does (§4).
+circuit there can carry a tree. No dispatch carries an empty mode. The sections
+below are the no-tree scalar. Expectation and sample slicing keep the dense
+compact width, and fix only wires no gate touches, as the scalar does (§4).
 
 ## 2. Memory and bond dimension
 

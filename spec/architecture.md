@@ -204,11 +204,11 @@ sequenceDiagram
    orchestrator also spot-checks slices: it recomputes a slice that every honest miner
    computes the same way, whatever its hardware, and holds each vote on it against that
    reference on the same grid before the vote is counted. A vote off the reference slashes
-   and bans its miner and is never counted, so the slice is dispatched again; a straggler
-   is checked the same way. A slice that is not spot-checked rests on the quorum and its
-   proof. Leaf
-   proof-commitment (leaf PCS) bundles are produced by a designated miner, or by open call,
-   or by the aggregator as a fallback.
+   and bans its miner and is never counted, so the slice is recovered as after any refused
+   vote; a straggler is checked the same way. A slice that is not spot-checked rests on the
+   quorum, and on its proof where the proof binds the result. Leaf proof-commitment (leaf
+   PCS) bundles are produced by a designated miner, or by open call, or by the aggregator
+   as a fallback.
 6. **Aggregation.** An aggregator builds the recursive composition tree (a single leaf is
    paired with itself and sent once) and emits the root STARK $\pi_{\text{Root}}$.
 7. **SNARK wrap.** A wrap prover reduces $\pi_{\text{Root}}$ to a succinct $\pi_{\text{snark}}$
