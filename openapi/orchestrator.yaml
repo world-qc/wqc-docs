@@ -353,9 +353,7 @@ paths:
         omitted `classical_bit_count` as the bits the circuit references. An
         `expectation` without `observables` is not judged and returns 200. A
         scalar that no exact tree, MPS leaf or time split can run also
-        returns 400. A scalar task's escrow also holds its one trapdoor audit: half
-        the trap sub-task's compute reward for each node it is sent to
-        (`required_votes` plus half as many again, rounded up).
+        returns 400.
       operationId: postEconomyQuote
       requestBody:
         required: true
@@ -1391,9 +1389,8 @@ components:
         escrow_pwqc:
           type: string
           description: |
-            `per_slice_pwqc` × `estimated_slices`, plus a scalar task's one
-            trap. Rewards are paid from it and never exceed it; the rest is
-            refunded.
+            `per_slice_pwqc` × `estimated_slices`. Rewards are paid from it
+            and never exceed it; the rest is refunded.
         escrow_wqc:
           type: string
         estimated_slices:

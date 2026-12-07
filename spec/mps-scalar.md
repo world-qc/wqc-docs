@@ -32,9 +32,7 @@ live in [`economics.md`](economics.md); the signed dispatch bytes live in
 
 Submit normalizes an empty `output_mode` to `statevector_scalar` before the task
 is stored. Quote already treats that empty mode as `statevector_scalar`, so a
-circuit there can carry a tree. No dispatch carries an empty mode: a trap
-sub-task copies the parent's mode. A trap is still built from a different
-circuit, so it does not carry the parent's tree. The sections below are the
+circuit there can carry a tree. No dispatch carries an empty mode. The sections below are the
 no-tree scalar. Expectation and sample slicing keep the dense compact width, and
 fix only wires no gate touches, as the scalar does (§4).
 

@@ -742,7 +742,7 @@ verifier is gone when a result arrives (evicted, or the orchestrator restarted),
 it is built again; if that build fails for lack of memory, the result is
 rejected and the sub-task is redispatched without a slash.
 
-Every other task goes out as v1 leaves. Traps stay v1 on every task. A recovery
+Every other task goes out as v1 leaves. A recovery
 dispatch of a v2 sub-task goes only to a node with bit 5 (and bit 8 for a tail,
 bit 9 for a leaf over 16 qubits) and `sv_max_rows ≥ W_eff`.
 

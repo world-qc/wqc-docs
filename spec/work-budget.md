@@ -77,10 +77,7 @@ earlier. A v2 leaf keeps its own TTL.
 `deadline_secs` is that TTL minus `WQC_ORCHESTRATOR_SLACK_SECS` (30 s), at
 least 1 s. A node that gives up at `deadline_secs` reports the failure before
 the watcher times it out. A tree sub-task keeps the parent's qubits and
-circuit, so the TTL at dispatch is the one announced. A trap sub-task (about
-one in ten scalar dispatches) has its own small circuit and a TTL of its own;
-the node still applies the parent's `deadline_secs`, which only matters if the
-trap's TTL is shorter, and a trap finishes in well under a second.
+circuit, so the TTL at dispatch is the one announced.
 
 ## 3. Announcement
 
@@ -159,8 +156,8 @@ id, and ends that bid's reservation.
 
 A dispatch to a node with capability bit 11 also carries its own `deadline_secs`
 ([`p2p-protocols.md`](p2p-protocols.md) §6), for every sub-task, announced work
-or not. The node keeps that one rather than the announced one: a trap's or a
-recovery dispatch's timeout is its own.
+or not. The node keeps that one rather than the announced one: a recovery
+dispatch's timeout is its own.
 
 The deadline counts from when the node accepts the dispatch. When it passes
 while the sub-task waits behind others, the node reports the failure at once and

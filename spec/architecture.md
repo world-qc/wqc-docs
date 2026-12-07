@@ -200,8 +200,13 @@ sequenceDiagram
 4. **Compute and prove.** Miners contract their slice and emit a leaf STARK proof bound to
    the task, slice, node identity, and result hash.
 5. **Quorum and PCS.** Leaf results are checked against the quorum policy (1e-6 grid match for
-   scalars/expectations, exact match for `sample_counts` under the issued seed). Trapdoor
-   audits use that same grid against the golden simulation. Leaf
+   scalars/expectations, exact match for `sample_counts` under the issued seed). The
+   orchestrator also spot-checks slices: it recomputes a slice that every honest miner
+   computes the same way, whatever its hardware, and holds each vote on it against that
+   reference on the same grid before the vote is counted. A vote off the reference slashes
+   and bans its miner and is never counted, so the slice is dispatched again; a straggler
+   is checked the same way. A slice that is not spot-checked rests on the quorum and its
+   proof. Leaf
    proof-commitment (leaf PCS) bundles are produced by a designated miner, or by open call,
    or by the aggregator as a fallback.
 6. **Aggregation.** An aggregator builds the recursive composition tree (a single leaf is

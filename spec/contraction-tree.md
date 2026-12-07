@@ -42,9 +42,8 @@ same rules each time (§3). When both fit, it attaches the one with the smaller
 tree and does not plan again while it dispatches. The node does not plan.
 
 Quote treats an empty `output_mode` as `statevector_scalar`, and submit stores
-it as `statevector_scalar` before the task is saved. A trap sub-task copies the
-parent's mode, so no dispatch carries an empty `output_mode`. A trap is still
-built from a different circuit and does not receive the parent's tree.
+it as `statevector_scalar` before the task is saved, so no dispatch carries an
+empty `output_mode`.
 
 | Circuit | Result |
 |---------|--------|

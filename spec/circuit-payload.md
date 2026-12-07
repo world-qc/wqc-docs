@@ -59,7 +59,7 @@ form, the **canonical** one.
 
 The orchestrator canonicalizes the submitted circuit once, at intake: every one-element
 `params` array becomes its value, recursing into `IF.params.gate`. The gates it builds
-itself (slicing, basis rotations, traps, OpenQASM lowering) are canonical from the start,
+itself (slicing, basis rotations, OpenQASM lowering) are canonical from the start,
 so every dispatched circuit, the dispatch signature and the state-vector leaf's circuit
 (`wqc-sv-stark`'s `wire::parse_circuit`) see one form. Core deserializes into a Rust enum
 whose single-parameter variants take a scalar, so an array is a type error there; the
