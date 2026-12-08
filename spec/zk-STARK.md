@@ -351,6 +351,19 @@ Unitary STARK
 
 ```
 
+**Sampling PRNG.** Every draw outside the state-vector leaf comes from one generator, defined here and not by any library's generator or conversion, so that every build of every party draws the same numbers from the same seed. That covers terminal sampling, mid-circuit `MEASURE` and `RESET` outcomes, and simulator noise. The state-vector leaf draws from its Poseidon2 PRF instead (§6.4).
+
+* *Stream.* The ChaCha20 block function of RFC 8439 §2.3, with a key of the seed's 8 little-endian bytes followed by 24 zero bytes, a zero nonce, and a block counter from 0. Draw $i$ is the little-endian 64-bit word $w_i$ at bytes $8i \ldots 8i+7$ of the keystream.
+* *Uniform.* $u_i = \lfloor w_i / 2^{11} \rfloor \cdot 2^{-53} \in [0, 1)$.
+* *Index below $n$.* $\lfloor w_i \cdot n / 2^{64} \rfloor$.
+* *Terminal sampling.* One stream under `sample_seed`. Shot $k$ takes the first outcome, in key order, whose cumulative normalized probability is at least $u_k$.
+* *Mid-circuit and noisy shots.* Shot $k$ has its own stream under $\texttt{shot\_seed} = \texttt{sample\_seed} + k \bmod 2^{64}$, and takes its draws in gate order:
+  * a `MEASURE` reads 0 when $u < p_0 / (p_0 + p_1)$, and a readout error then flips the recorded bit when the next $u < p$;
+  * depolarizing noise after a one-qubit gate fires when $u < p$, and then applies $[X, Y, Z]$ at the next index below 3.
+  * `RESET` draws its outcome from a second stream under $\texttt{shot\_seed} \oplus \texttt{0x5245534554524e47}$, so that a reset does not shift the measurement draws the trajectory proof replays (§7.4).
+
+A party that draws otherwise reports other counts than the honest quorum and the spot-check reference, so a change to this generator is a wire change.
+
 ### 7.2 Probability Table Commitment
 
 Distribution segments commit directly to `sample_seed`, target shot counts, `measurement_spec_hash`, a 32-byte `probability_digest`, and the explicit probability table.
@@ -369,7 +382,7 @@ Non-unitary dynamic circuits split execution into state trajectory segments cont
 
 $$\text{Event}_k = \left\{ \text{qubit}_k,\, \text{outcome}_k,\, \text{state\_digest}_k,\, p_0,\, p_1 \right\} \quad \text{}$$
 
-Trajectory zk extensions evaluate Z-basis marginals per event and enforce $u \sim U[0, 1)$ Bernoulli draws driven by $\texttt{StdRng}(\texttt{shot\_seed})$ via gap-bit decomposition AIRs. Caps enforce $\le 16$ qubits for trajectory marginals and $\le 2048$ measurement events per path.
+Trajectory zk extensions evaluate Z-basis marginals per event and enforce $u \sim U[0, 1)$ Bernoulli draws driven by the sampling PRNG under $\texttt{shot\_seed}$ (§7.1) via gap-bit decomposition AIRs. Caps enforce $\le 16$ qubits for trajectory marginals and $\le 2048$ measurement events per path.
 
 This is the v1 path. A mid-circuit circuit whose rewritten form has a state-vector leaf (§6.5) is proved by that leaf instead; the trajectory proof remains for the rest: noisy circuits, an IF of CCNOT, more than 20 qubits with ancillas (16 where the orchestrator does not dispatch wider leaves), more than $2^{22}$ gate rows, no rounding step, and orchestrators running with v2 off.
 
