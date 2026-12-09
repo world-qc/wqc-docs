@@ -363,7 +363,7 @@ Unitary STARK
   * depolarizing noise after a one-qubit gate fires when $u < p$, and then applies $[X, Y, Z]$ at the next index below 3.
   * `RESET` draws its outcome from a second stream under $\texttt{shot\_seed} \oplus \texttt{0x5245534554524e47}$, so that a reset does not shift the measurement draws the trajectory proof replays (§7.4).
 
-A party that draws otherwise reports other counts than the honest quorum and the spot-check reference, so a change to this generator is a wire change: a core that draws by this generator says so with capability bit 14 ([`p2p-protocols.md`](p2p-protocols.md) §4), and a `sample_counts` task requires it.
+A party that draws otherwise reports other counts than the honest quorum and the spot-check reference, so a change to this generator is a wire change: a core that draws by this generator says so with capability bit 14 ([`p2p-protocols.md`](p2p-protocols.md) §4), and a `sample_counts` task proved by v1 leaves requires it.
 
 ### 7.2 Probability Table Commitment
 
