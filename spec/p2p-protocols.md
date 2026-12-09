@@ -120,10 +120,12 @@ it. Such a body from a peer that is neither on a reserved stream nor known (belo
 refused at once and never waits: a peer id costs nothing, and one waiting would hold a
 stream and, once admitted, the admission it trickles its body through. A node is known
 once it was sent the sub-task or PCS request it answers, so a node needs nothing new.
-The orchestrator admits by the memory it can spare: first the bodies of peers whose
-answer it waits for (on a reserved stream, or from a peer with a reserved stream open or
-an expectation left, as when a node sends a result again; the proxy marks these
-`reserved` in `inbound_wait`), then the others, each oldest first. Until then the stream
+The orchestrator admits by the memory it can spare: first the answers it waits for (the
+bodies on reserved streams, below; the proxy marks these `reserved` in `inbound_wait`),
+then the others. Within each, the peer with fewer bodies admitted goes first, then the
+peer admitted longest ago, then the oldest body. A peer's other streams are not marked,
+even while it has an answer outstanding: one dispatched peer could otherwise queue up to
+its stream limit ahead of every answer that comes after. Until then the stream
 is left unread, so flow control holds the node's write. The wait has no time limit, and
 the 30 s and 300 s limits start again once the body is admitted. Past 20 s after its
 admission, the body must also average 128 KiB/s, half the slowest uplink a node allows
@@ -145,6 +147,14 @@ that ends without delivering its body (the node's write timed out while it waite
 gives the expectation back, with the same deadline, so that the node's resend is reserved
 too; a delivered body uses it up. A node needs nothing new for this; a second answer to
 the same dispatch, once the first is delivered, takes the ordinary limits.
+
+The proxy keeps its expectations and known peers in memory only. A proxy that starts
+again would refuse a dispatched node's large answer as a body from an unknown peer, and
+the orchestrator, never seeing it wait, would time the node out. So the orchestrator
+remembers each dispatch and PCS request it has sent and not had answered, for the same
+6 hours, and tells a proxy that connects with `expect` (peer, protocol), which reserves as
+the dispatch did. It sends `expect` only to a proxy whose `hello_ok` sets `expects`: an
+older proxy ends the session on an op it does not know.
 
 A peer id also costs nothing when it bids, so the proxy remembers which peers the
 orchestrator has dealt with. A peer is known for 24 hours after the orchestrator
