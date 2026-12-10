@@ -357,13 +357,14 @@ Unitary STARK
 * *Stream.* The ChaCha20 block function of RFC 8439 §2.3, with a key of the seed's 8 little-endian bytes followed by 24 zero bytes, a zero nonce, and a block counter from 0. Draw $i$ is the little-endian 64-bit word $w_i$ at bytes $8i \ldots 8i+7$ of the keystream.
 * *Uniform.* $u_i = \lfloor w_i / 2^{11} \rfloor \cdot 2^{-53} \in [0, 1)$.
 * *Index below $n$.* $\lfloor w_i \cdot n / 2^{64} \rfloor$, for $n \ge 1$. Each index is off uniform by at most $n / 2^{64}$.
-* *Terminal sampling.* One stream under `sample_seed`. Shot $k$ takes the first outcome, in key order, whose cumulative normalized probability is at least $u_k$.
+* *Terminal sampling.* One stream under `sample_seed`. The outcome probabilities are those of the final amplitudes snapped to the $10^{-6}$ grid, $x \mapsto \mathrm{round}(10^{6} x) / 10^{6}$ with halves away from zero ([`circuit-payload.md`](circuit-payload.md) §4), summed per key; a basis state of probability 0 on that grid gives no key. Keys are the counts keys, one width, in ascending order. Shot $k$ takes the first key whose cumulative normalized probability is at least $u_k$, or the last key when rounding leaves none.
 * *Mid-circuit and noisy shots.* Shot $k$ has its own stream under $\texttt{shot\_seed} = \texttt{sample\_seed} + k \bmod 2^{64}$, and takes its draws in gate order:
-  * a `MEASURE` reads 0 when $u < p_0 / (p_0 + p_1)$, and a readout error then flips the recorded bit when the next $u < p$;
-  * depolarizing noise after a one-qubit gate fires when $u < p$, and then applies $[X, Y, Z]$ at the next index below 3.
-  * `RESET` draws its outcome from a second stream under $\texttt{shot\_seed} \oplus \texttt{0x5245534554524e47}$, so that a reset does not shift the measurement draws the trajectory proof replays (§7.4).
+  * a `MEASURE` reads 0 when $u < p_0 / (p_0 + p_1)$, where $p_0$ and $p_1$ are the Z marginals of the measured qubit in the state the shot has reached, unrounded (the $10^{-4}$ grid of the trajectory proof, §7.4, is not the state drawn from), and a readout error then flips the recorded bit when the next $u < p$;
+  * depolarizing noise after a one-qubit gate fires when $u < p$, and then applies $[X, Y, Z]$ at the next index below 3;
+  * a noise channel that is absent or has $p = 0$ takes no draw;
+  * `RESET` takes its $u$ from a second stream under $\texttt{shot\_seed} \oplus \texttt{0x5245534554524e47}$, so that a reset does not shift the measurement draws the trajectory proof replays (§7.4). It reads 0 when $u < p_0 / (p_0 + p_1)$ of the state reached, as a `MEASURE` does, and the qubit then ends in $\lvert 0 \rangle$.
 
-A party that draws otherwise reports other counts than the honest quorum and the spot-check reference, so a change to this generator is a wire change: a core that draws by this generator says so with capability bit 14 ([`p2p-protocols.md`](p2p-protocols.md) §4), and a `sample_counts` task proved by v1 leaves requires it.
+A party that draws otherwise reports other counts than the honest quorum and the spot-check reference, so a change to this generator is a wire change: a core that draws by this generator says so with capability bit 14 ([`p2p-protocols.md`](p2p-protocols.md) §4), and a `sample_counts` task proved by v1 leaves requires it. A core that draws a `MEASURE` from the unrounded marginals says so with bit 15, which a `sample_counts` task sampled one shot at a time and proved by v1 leaves requires. An earlier core drew from the marginals of the state on the $10^{-4}$ grid; at 20 qubits that moves $p_0$ by up to 0.04.
 
 ### 7.2 Probability Table Commitment
 
@@ -384,6 +385,8 @@ Non-unitary dynamic circuits split execution into state trajectory segments cont
 $$\text{Event}_k = \left\{ \text{qubit}_k,\, \text{outcome}_k,\, \text{state\_digest}_k,\, p_0,\, p_1 \right\} \quad \text{}$$
 
 Trajectory zk extensions evaluate Z-basis marginals per event and enforce $u \sim U[0, 1)$ Bernoulli draws driven by the sampling PRNG under $\texttt{shot\_seed}$ (§7.1) via gap-bit decomposition AIRs. Caps enforce $\le 16$ qubits for trajectory marginals and $\le 2048$ measurement events per path.
+
+An event's $p_0, p_1$ are the unrounded marginals the shot drew from (§7.1). The marginal AIR works in fixed point on the $10^{-4}$ grid, which is also what $\text{state\_digest}_k$ hashes. Each marginal witness therefore carries the state as reached, with reference marginals of that state on the grid. The verifier recomputes both from the witness: the reference must match the grid's marginals, and each event must match, to within $10^{-5}$, the marginals of a witness with its digest and qubit. States that differ off the grid share a digest, so one digest may have several witnesses. A proof whose events carry the grid's marginals, from a core before bit 15, still verifies.
 
 This is the v1 path. A mid-circuit circuit whose rewritten form has a state-vector leaf (§6.5) is proved by that leaf instead; the trajectory proof remains for the rest: noisy circuits, an IF of CCNOT, more than 20 qubits with ancillas (16 where the orchestrator does not dispatch wider leaves), more than $2^{22}$ gate rows, no rounding step, and orchestrators running with v2 off.
 

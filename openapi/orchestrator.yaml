@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.3.0
+  version: 0.3.1
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
@@ -1194,8 +1194,10 @@ components:
           description: Required when client billing is enabled
         sample_seed:
           type: integer
-          format: int64
-          description: Ignored; orchestrator overwrites for sample_counts
+          format: uint64
+          minimum: 0
+          maximum: 18446744073709551615
+          description: Ignored; orchestrator overwrites for sample_counts (unsigned 64-bit)
         noise_model:
           $ref: "#/components/schemas/NoiseModel"
         observables:
