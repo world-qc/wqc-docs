@@ -213,7 +213,10 @@ qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task 
   there are at most K = 2^d outcomes. Its leaf PCS takes a trace of width 3K + 3 of at
   most 68, so d is at most 4.
 
-`shots` has no upper bound of its own; above 65,536 a task runs as v1. Submit and quote
+Above 65,536 shots a task runs as v1. Measured only at the end, it takes at most
+5 × 10^8 shots, since the orchestrator draws each vote's shots again to verify it; run
+once per shot, as many as its sub-task's time allows ([`work-budget.md`](work-budget.md)
+§2). Submit and quote
 refuse a task over these limits with `400`, before any escrow, at every security level.
 These are limits of the current v1 computation, not of the payload: a v1 expectation
 computed on the MPS and a leaf PCS for wider Born traces would lift them.
@@ -228,8 +231,9 @@ JSON).
 sampled one shot at a time on the dense state, whether it measures mid-circuit or only at
 the end, so it has at most 20 qubits and its shots cost time as a mid-circuit circuit's do:
 a shot applies each gate to all 2^qubits amplitudes. The orchestrator gives a shot the
-larger of 2 ms and 6 ns per gate and amplitude (about twice what testnet nodes took), and
-refuses a task whose sub-task would need more than one may take. At 20 qubits that leaves
+larger of 2 ms and 6 ns per gate and amplitude, and refuses a task whose sub-task would
+need more than one may take ([`work-budget.md`](work-budget.md) §2, which also gives the
+time to prove a mid-circuit circuit without noise). At 20 qubits that leaves
 a few hundred shots at most.
 A noisy circuit that measures only at the end goes only to nodes with bit 12
 ([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
