@@ -1194,10 +1194,12 @@ components:
           description: Required when client billing is enabled
         sample_seed:
           type: integer
-          format: uint64
           minimum: 0
           maximum: 18446744073709551615
-          description: Ignored; orchestrator overwrites for sample_counts (unsigned 64-bit)
+          description: |
+            Ignored; orchestrator overwrites for sample_counts. Unsigned
+            64-bit: a value above 2^53 loses precision in a JavaScript number,
+            so a client that echoes it reads it as a big integer or a string.
         noise_model:
           $ref: "#/components/schemas/NoiseModel"
         observables:
