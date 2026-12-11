@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — payload contract
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-07
-- **Verified against:** `wqc-orchestrator@a8d1832` on `main` (§1.1, the orchestrator builds no trap circuits). Prior snapshot: `wqc-orchestrator@94932cd` on `main` (§3 `expectation` votes also match the amplitude). Prior snapshot: `wqc-core@d414fe2` on `main` (§6 a readout error flips the recorded bit only; the depolarizing Pauli). Prior snapshot: `wqc-orchestrator@2a0783c` `wqc-core@40dc519` on `main` (§5 and §6, a noisy `sample_counts` circuit is sampled per shot, at most 20 qubits, its shot time by width, bit 12); `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task); `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
+- **Verified:** 2026-12-11
+- **Verified against:** `wqc-orchestrator@4509359` on `main` (§5, a terminal task without a v2 leaf takes at most 5 × 10^8 shots; §6, the time to prove a trajectory is in work-budget.md). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1.1, the orchestrator builds no trap circuits). Prior snapshot: `wqc-orchestrator@94932cd` on `main` (§3 `expectation` votes also match the amplitude). Prior snapshot: `wqc-core@d414fe2` on `main` (§6 a readout error flips the recorded bit only; the depolarizing Pauli). Prior snapshot: `wqc-orchestrator@2a0783c` `wqc-core@40dc519` on `main` (§5 and §6, a noisy `sample_counts` circuit is sampled per shot, at most 20 qubits, its shot time by width, bit 12); `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (§5 the bond of a v1 sub-task); `wqc-orchestrator@cedc47b` `wqc-core@88729c6` `wqc-node@fe43147` on `main` (§3 a `sample_counts` slice has no `complex_result`; §3.2 numbers in hashed JSON). Prior snapshots: `wqc-orchestrator@ff2db28` `wqc-core@9ee4825` `wqc-stark-engine@2dafce2` on `main` (§5 limits of a task without a v2 leaf); `wqc-orchestrator@6fb82cc` `wqc-core@9ee4825` on `main` (§3 and §7: `statevector_scalar` and `expectation` take unitary circuits only); `wqc-core@4e650eb` on `main` (§1 `RESET` discards the qubit's value); `wqc-orchestrator@c075f0c` `wqc-core@447c795` on `feature/request-size` (§5 body limits); `wqc-orchestrator@9f539f6` `wqc-core@f162911` `wqc-node@2718da4`
 - **Audience:** Client developers, and implementers of the submit / dispatch / compute path
 - **Related:** `wqc-orchestrator/openapi/openapi.yaml`, `wqc-core/openapi/openapi.yaml`, `wqc-core/doc/trace-spec.md`, [`spec/zk-STARK.md`](zk-STARK.md), [`spec/OpenQASM.md`](OpenQASM.md)
 
@@ -213,7 +213,10 @@ qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task 
   there are at most K = 2^d outcomes. Its leaf PCS takes a trace of width 3K + 3 of at
   most 68, so d is at most 4.
 
-`shots` has no upper bound of its own; above 65,536 a task runs as v1. Submit and quote
+Above 65,536 shots a task runs as v1. Measured only at the end, it takes at most
+5 × 10^8 shots, since the orchestrator draws each vote's shots again to verify it; run
+once per shot, as many as its sub-task's time allows ([`work-budget.md`](work-budget.md)
+§2). Submit and quote
 refuse a task over these limits with `400`, before any escrow, at every security level.
 These are limits of the current v1 computation, not of the payload: a v1 expectation
 computed on the MPS and a leaf PCS for wider Born traces would lift them.
@@ -228,8 +231,9 @@ JSON).
 sampled one shot at a time on the dense state, whether it measures mid-circuit or only at
 the end, so it has at most 20 qubits and its shots cost time as a mid-circuit circuit's do:
 a shot applies each gate to all 2^qubits amplitudes. The orchestrator gives a shot the
-larger of 2 ms and 6 ns per gate and amplitude (about twice what testnet nodes took), and
-refuses a task whose sub-task would need more than one may take. At 20 qubits that leaves
+larger of 2 ms and 6 ns per gate and amplitude, and refuses a task whose sub-task would
+need more than one may take ([`work-budget.md`](work-budget.md) §2, which also gives the
+time to prove a mid-circuit circuit without noise). At 20 qubits that leaves
 a few hundred shots at most.
 A noisy circuit that measures only at the end goes only to nodes with bit 12
 ([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
