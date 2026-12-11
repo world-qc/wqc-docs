@@ -384,7 +384,7 @@ Non-unitary dynamic circuits split execution into state trajectory segments cont
 
 $$\text{Event}_k = \left\{ \text{qubit}_k,\, \text{outcome}_k,\, \text{state\_digest}_k,\, p_0,\, p_1 \right\} \quad \text{}$$
 
-Trajectory zk extensions evaluate Z-basis marginals per event and enforce $u \sim U[0, 1)$ Bernoulli draws driven by the sampling PRNG under $\texttt{shot\_seed}$ (§7.1) via gap-bit decomposition AIRs. Caps enforce $\le 16$ qubits for trajectory marginals and $\le 2048$ measurement events per path.
+Trajectory zk extensions evaluate Z-basis marginals per event and enforce $u \sim U[0, 1)$ Bernoulli draws driven by the sampling PRNG under $\texttt{shot\_seed}$ (§7.1) via gap-bit decomposition AIRs. Caps enforce $\le 16$ qubits for trajectory marginals and $\le 2048$ measurement events per path. A leaf PCS bundle carries at most 64 certificates: one per marginal witness, one for the shot sampling, and one for the unitary leaf when the segment links to it (`unitary_link_digest`). So a trajectory is proved in zk with at most 62 marginal witnesses (distinct pre-measure states and qubits), or 63 without a unitary link. A segment over any of these caps carries no `_M31_TRAJ_STARK_V1_` tail: the verifier checks its marginals and draws on the carried states instead. A verifier requires the zk tail exactly when the segment is within every cap.
 
 An event's $p_0, p_1$ are the unrounded marginals the shot drew from (§7.1). The marginal AIR works in fixed point on the $10^{-4}$ grid, which is also what $\text{state\_digest}_k$ hashes. Each marginal witness therefore carries the state as reached, with reference marginals of that state on the grid. The verifier recomputes both from the witness: the reference must match the grid's marginals, and each event must match, to within $10^{-5}$, the marginals of a witness with its digest and qubit. States that differ off the grid share a digest, so one digest may have several witnesses. A proof from a core before bit 15 still verifies. Such a core carried the state on the grid, so its events carry the grid's marginals, and those are the carried ones. The carried state is bound only through its digest, which is to the $10^{-4}$ grid. A prover may therefore carry any state in the grid cell of the honest one, and so move $p_0$ by up to a few hundredths at 20 qubits. That matches the bias the earlier draw from the grid had. The quorum and the spot-check reference, which draw from the state reached, catch it.
 
@@ -533,6 +533,8 @@ Operational caps for the noiseless simulation regime are defined as follows:
 | Maximum Born Recursion Outcomes ($K$; RecAgg) | $K \le 21$ ($W \le 68$) |
 | Maximum Trajectory Marginal zk Qubits | 16 qubits |
 | Maximum Per-Shot Trajectory Events | 2048 events |
+| Maximum Trajectory Marginal zk Witnesses | 62 (63 without a unitary link) |
+| Maximum Leaf PCS Bundle Certificates | 64 |
 | Default / `ultra` FRI queries (outer STARKs + PCS cert slots) | 40 |
 | `low` / `normal` / `high` FRI queries (outer ladder) | 8 / 16 / 32 |
 
