@@ -535,6 +535,8 @@ Operational caps for the noiseless simulation regime are defined as follows:
 | Maximum Per-Shot Trajectory Events | 2048 events |
 | Maximum Trajectory Marginal zk Witnesses | 62 (63 without a unitary link) |
 | Maximum Leaf PCS Bundle Certificates | 64 |
+| Maximum FriFold Steps per Nested Group STARK | 256 |
+| Maximum FriFold Steps per Host-Only Marker (no nested STARK) | 960 (40 queries × (4 fold_y + 20 commit rounds)) |
 | Default / `ultra` FRI queries (outer STARKs + PCS cert slots) | 40 |
 | `low` / `normal` / `high` FRI queries (outer ladder) | 8 / 16 / 32 |
 
