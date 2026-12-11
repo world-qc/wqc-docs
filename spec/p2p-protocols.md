@@ -133,7 +133,8 @@ itself, or it is cut off; time spent waiting for the byte budget does not count 
 the rate, though the 300 s still counts it. Trickling, a body would otherwise hold its
 admission and its bytes for the whole 300 s. If the node's write
 times out meanwhile, its outbox sends the result again. While a node's result waits for
-admission or is being handled, the orchestrator does not time the node out for the
+admission, waits for one of the results handled at once (a small body that needed no
+admission), or is being handled, the orchestrator does not time the node out for the
 sub-task, for up to 30 minutes past its deadline.
 
 Many peer ids could together hold every stream and the whole budget. So when the
