@@ -89,6 +89,9 @@ socket's owner may connect: the proxy makes the socket 0600.
 Anyone can dial the orchestrator, so it reads each inbound stream on its own and
 limits what one peer can hold. A stream over a limit is dropped or reset; the
 sender may see nothing more than a failed or unanswered stream.
+The proxy counts the streams it drops before the orchestrator reads them, by reason
+(`wqc_p2p_proxy_inbound_dropped_total{reason}`: `accept_queue_full`, `too_many_streams`,
+`no_session` when no orchestrator is on the socket), served on `WQC_P2P_METRICS_ADDR`.
 
 | Limit | Value |
 |-------|-------|
