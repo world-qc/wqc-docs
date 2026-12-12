@@ -183,10 +183,11 @@ A worker returning a differently-seeded or noisy histogram fails quorum. This is
 why `noise_model` weakens the proof — see §6.
 
 The snap alone would not make honest nodes agree: a value next to a grid boundary rounds
-to either side when two platforms differ in its last bit. A v1 leaf's `f64` result is
-therefore the same bits on every platform: rotation `sin`/`cos` and complex magnitudes
-come from the pure-Rust `libm` crate, and a matrix product sums each entry in order of the
-shared index, without FMA.
+to either side when two platforms differ in its last bit. A v1 leaf's `f64` result on the
+CPU backend (the default) is therefore the same bits on every platform: rotation
+`sin`/`cos` and complex magnitudes come from the pure-Rust `libm` crate, and a matrix
+product sums each entry in order of the shared index, without FMA. The optional WebGPU
+backend merges MPS sites in `f32` and does not have this property.
 
 ## 5. Scale limits
 
