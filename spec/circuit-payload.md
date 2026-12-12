@@ -237,6 +237,9 @@ time to prove a mid-circuit circuit without noise). At 20 qubits that leaves
 a few hundred shots at most.
 A noisy circuit that measures only at the end goes only to nodes with bit 12
 ([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
+A field set to `0` still makes the circuit noisy: it is sampled shot by shot as above,
+so its counts differ from those of the same circuit and seed without a model, though
+both sample the same distribution.
 Other output modes ignore it.
 
 | Field | Meaning |
@@ -277,7 +280,9 @@ bit and `−i` on a set one), it is `Σ_i conj(ψ_{P(i)}) · phase_i · ψ_i`. T
 observable's value is `Σ coeff_k · ⟨ψ|P_k|ψ⟩`, so its imaginary part comes from the
 coefficients only. Results are on the `1e-6` grid of [§4](#4-determinism-and-quorum).
 
-Observable `id` must be unique within a request, and results are keyed by it. An
+Observable `id` must be unique within a request, and results are keyed by it. It is 1 to
+64 characters of `A`–`Z`, `a`–`z`, `0`–`9`, `_`, `.` and `-`: the canonical observable and
+expectation JSON write ids as keys without escaping, so an id has nothing to escape. An
 observable with no terms, an unknown Pauli character, or a length mismatch is rejected.
 `expectation` also forbids `MEASURE`, `RESET` and `IF` gates entirely.
 
