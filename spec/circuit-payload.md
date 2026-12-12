@@ -238,7 +238,7 @@ a few hundred shots at most.
 A noisy circuit that measures only at the end goes only to nodes with bit 12
 ([`p2p-protocols.md`](p2p-protocols.md) §4). A model with neither field set is no noise.
 A field set to `0` still makes the circuit noisy: it is sampled shot by shot as above,
-so its counts differ from those of the same circuit and seed without a model, though
+so its counts can differ from those of the same circuit and seed without a model, though
 both sample the same distribution.
 Other output modes ignore it.
 
