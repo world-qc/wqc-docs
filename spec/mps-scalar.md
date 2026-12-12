@@ -244,8 +244,9 @@ All nodes on a slice must return the same scalar after quantisation.
 - **Failure is an answer.** A task the plan should not have produced (bond or environment
   overflow) fails identically on every honest node: same HTTP 500 and message. Triage it as
   a **planning bug**, not an infrastructure fault.
-- **Floating point.** Tensors are IEEE-754 `f64`. Agreement relies on the 1e-6 snap
-  absorbing platform differences in rounding order.
+- **Floating point.** Tensors are IEEE-754 `f64`, computed to the same bits on every
+  platform ([`circuit-payload.md`](circuit-payload.md) §4). The snap does not have to absorb
+  platform differences.
 
 ## 7. What the proof certifies
 

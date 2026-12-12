@@ -182,6 +182,12 @@ This is what makes shot-based results consensus-checkable:
 A worker returning a differently-seeded or noisy histogram fails quorum. This is also
 why `noise_model` weakens the proof — see §6.
 
+The snap alone would not make honest nodes agree: a value next to a grid boundary rounds
+to either side when two platforms differ in its last bit. A v1 leaf's `f64` result is
+therefore the same bits on every platform: rotation `sin`/`cos` and complex magnitudes
+come from the pure-Rust `libm` crate, and a matrix product sums each entry in order of the
+shared index, without FMA.
+
 ## 5. Scale limits
 
 | Limit | Value | Where enforced |
