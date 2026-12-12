@@ -1121,6 +1121,8 @@ components:
       properties:
         id:
           type: string
+          pattern: "^[A-Za-z0-9_.-]{1,64}$"
+          description: Unique within the request; results are keyed by it.
         terms:
           type: array
           minItems: 1
