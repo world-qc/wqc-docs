@@ -752,7 +752,9 @@ run, about 10–30 ns per head gate row in the memory of $2^n$ amplitudes, 14 s 
 verifying the task's root (`wqc_sv_root_peak_bytes`, [`zk-STARK.md`](zk-STARK.md)
 §8.5) and building the verifier (`wqc_sv_verifier_peak_bytes`) fit the memory
 it can spare; when they do not, the sub-task stays queued and is tried again
-after 15 s, until the task's 30-minute dispatch window ends and it fails. If the
+after 15 s, until the task's 30-minute dispatch window ends and it fails. A root
+whose peak is over the process's memory limit (the container's, else the
+host's `MemTotal`) can never fit, so the task fails at once, refunded. If the
 verifier is gone when a result arrives (evicted, or the orchestrator restarted),
 it is built again; if that build fails for lack of memory, the result is
 rejected and the sub-task is redispatched without a slash.
