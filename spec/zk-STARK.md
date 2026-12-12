@@ -376,7 +376,9 @@ $$\texttt{probability\_digest} = \mathrm{SHA3\text{-}256}\left( \mathop{\paralle
 
 ### 7.3 Born Zero-Knowledge Proofs (`DistributionAir`)
 
-`DistributionAir` constructs a streaming row trace over basis outcomes. Constraints enforce probability normalization ($\sum P_i = 1$), fixed-point conversion bounds, digest matching, and link consistency with the unitary execution proof. Soft limits cap streaming Born zk proofs to 16 qubits and 64 active table outcomes.
+`DistributionAir` constructs a streaming row trace over basis outcomes. Constraints enforce probability normalization, fixed-point conversion bounds, digest matching, and link consistency with the unitary execution proof. Soft limits cap streaming Born zk proofs to 16 qubits and 64 active table outcomes.
+
+The bound amplitudes are those snapped onto the $10^{-6}$ grid (§7.1), so their probability mass is $1$ only to within what snapping can move it. Snapping moves a component $x$ by at most $h = 5 \cdot 10^{-7}$, and so $x^2$ by at most $2|x|h + h^2$. The verifier accepts a mass $M$ when $|M - 1| \le 10^{-5} + \sum_x (2|x|h + h^2)$, summed over the real and imaginary parts of every bound amplitude. The $10^{-5}$ covers floating-point error. The same check applies to a v1 terminal proof's distribution tail (§7.2, Appendix B.4), which binds the same snapped amplitudes. For a uniform state on 16 qubits the bound is about $2.7 \cdot 10^{-4}$, and snapping moves the mass by $1.28 \cdot 10^{-4}$.
 
 ### 7.4 Mid-Circuit Trajectory Proofs
 
