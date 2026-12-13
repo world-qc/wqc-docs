@@ -97,8 +97,8 @@ gate after the first `MEASURE`. Otherwise its measurements are **terminal**.
 
 **Measured qubits are frozen.** After a `MEASURE` of qubit `q`, no gate may act on `q`, as
 target or control and including the gate inside an `IF`, until a `RESET` of `q`. A circuit
-that does is invalid: the orchestrator rejects a plain gate on a measured qubit at
-submission, and wqc-core (and the state-vector leaf's reader) reject the circuit when it is
+that does is invalid: the orchestrator rejects such a gate at submission, whether plain or
+inside an `IF`, and wqc-core (and the state-vector leaf's reader) reject the circuit when it is
 executed. `MEASURE` of an already measured qubit is allowed and reads the same value.
 
 The distinction is not cosmetic — it selects the execution and proving strategy:
