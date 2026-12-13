@@ -225,7 +225,12 @@ qubits with its ancillas (16 where wide leaves, bit 9, are off). Any other task 
 Above 65,536 shots a task runs as v1. Measured only at the end, it takes at most
 5 × 10^8 shots, since the orchestrator draws each vote's shots again to verify it; run
 once per shot, as many as its sub-task's time allows ([`work-budget.md`](work-budget.md)
-§2). Submit and quote
+§2). A mid-circuit task without noise that runs as v1 has its trajectory proved, and
+the proof carries the state of 2^n amplitudes (16 bytes each, base64 in the result) of
+each distinct state a `MEASURE` draws from, at least one per qubit measured; a result
+may not exceed 32 MiB, so such a task on 20 qubits measures at most one distinct qubit. How many
+states branching outcomes add depends on the outcomes, so a task under that floor can
+still fail on every node for its size, and is refunded. Submit and quote
 refuse a task over these limits with `400`, before any escrow, at every security level.
 These are limits of the current v1 computation, not of the payload: a v1 expectation
 computed on the MPS and a leaf PCS for wider Born traces would lift them.
