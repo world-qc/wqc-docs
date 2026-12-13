@@ -631,6 +631,13 @@ after a partial dispatch (a delivery failure) goes only to nodes it was not sent
 as many as the group still lacks: a node ignores a second copy of a sub-task it
 accepted, and would be timed out on it.
 
+Every slice of a task must go out within the task's dispatch window: 30 minutes from
+when the orchestrator starts dispatching it, after the bid window. A slice still waiting
+when the window ends, for stake as above or for the orchestrator's memory (§6.1), fails
+the task with reason `dispatch_window_ended`. The task is refunded and no node is
+slashed. Under load, with more tasks than free nodes, a task that waits its turn longer
+than that fails this way.
+
 ## 6. SubTask dispatch
 
 ```json
@@ -763,7 +770,7 @@ run, about 10–30 ns per head gate row in the memory of $2^n$ amplitudes, 14 s 
 verifying the task's root (`wqc_sv_root_peak_bytes`, [`zk-STARK.md`](zk-STARK.md)
 §8.5) and building the verifier (`wqc_sv_verifier_peak_bytes`) fit the memory
 it can spare; when they do not, the sub-task stays queued and is tried again
-after 15 s, until the task's 30-minute dispatch window ends and it fails. A root
+after 15 s, until the task's 30-minute dispatch window (§5) ends and it fails. A root
 whose peak is over the process's memory limit (the container's, else the
 host's `MemTotal`) can never fit, so the task fails at once, refunded. If the
 verifier is gone when a result arrives (evicted, or the orchestrator restarted),
