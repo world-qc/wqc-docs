@@ -632,9 +632,12 @@ as many as the group still lacks: a node ignores a second copy of a sub-task it
 accepted, and would be timed out on it.
 
 Every slice of a task must go out within the task's dispatch window: 30 minutes from
-when the orchestrator starts dispatching it, after the bid window. A slice still waiting
-when the window ends, for stake as above or for the orchestrator's memory (§6.1), fails
-the task with reason `dispatch_window_ended`. The task is refunded and no node is
+when the orchestrator starts dispatching it, once the bids are in and the quorum is
+locked. A slice still waiting when the window ends, for stake as above or for the
+orchestrator's memory (§6.1), fails the task. The client sees the error `scheduler
+stopped: no group of nodes took the task within its 30m0s dispatch window`, and the
+failed-task counter counts it under `dispatch_window_ended`; any other failure met once
+the window is over is reported the same way. The task is refunded and no node is
 slashed. Under load, with more tasks than free nodes, a task that waits its turn longer
 than that fails this way.
 
