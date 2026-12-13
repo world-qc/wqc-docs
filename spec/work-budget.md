@@ -66,15 +66,15 @@ gates, scaled by security level, capped at `WQC_SUBTASK_MAX_TTL_SECS` (330 s
 by default). That cap is the orchestrator's own policy. It no longer copies a
 node's timeout.
 
-A v1 `sample_counts` sub-task also gets time for its shots, and a v1
-`expectation` sub-task for its terms, not scaled by security level:
+A v1 `sample_counts` sub-task also gets time for its shots, and an
+`expectation` sub-task, v1 or a v2 leaf, for its terms, not scaled by security level:
 
 | Sub-task | Added to the TTL |
 |---|---|
 | mid-circuit (RESET, IF, or a gate after a MEASURE) or noisy: run once per shot | per shot, the larger of 2 ms and 6 ns per gate and amplitude |
 | mid-circuit without noise: its trajectory is proved too | 0.7 µs per amplitude for each MEASURE of each shot, and 60 µs per amplitude for each state whose marginals are proved |
 | measured only at the end, without noise | 200 ns per shot |
-| `expectation` (any sub-task) | 5 ns per Pauli term, amplitude and qubit; a task over 60 s of it is refused at submit ([`circuit-payload.md`](circuit-payload.md) §7) |
+| `expectation` (v1 sub-task or v2 leaf) | 5 ns per Pauli term, amplitude and qubit; a task over 60 s of it is refused at submit ([`circuit-payload.md`](circuit-payload.md) §7) |
 
 A circuit on `n` qubits has 2^n amplitudes. Marginals are proved up to 16
 qubits and 2,048 MEASUREs over all shots. A MEASURE reads at most one state
@@ -90,7 +90,7 @@ a node stops at the deadline it is sent, which is that much earlier. A task
 measured only at the end takes at most 5 × 10^8 shots (100 s), and is refused
 at submit over that. The limit is the orchestrator's: it verifies a vote by
 drawing its shots again, a few votes at a time, and every other result waits
-meanwhile. A v2 leaf keeps its own TTL.
+meanwhile. A v2 leaf keeps its own TTL, plus its terms for `expectation`.
 
 `deadline_secs` is that TTL minus `WQC_ORCHESTRATOR_SLACK_SECS` (30 s), at
 least 1 s. A node that gives up at `deadline_secs` reports the failure before
