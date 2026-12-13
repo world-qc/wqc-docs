@@ -135,10 +135,11 @@ admission, the body must also average 128 KiB/s, half the slowest uplink a node 
 itself, or it is cut off; time spent waiting for the byte budget does not count against
 the rate, though the 300 s still counts it. Trickling, a body would otherwise hold its
 admission and its bytes for the whole 300 s. If the node's write
-times out meanwhile, its outbox sends the result again. While a node's result waits for
+times out meanwhile, its outbox sends the result again. While a result from a node waits for
 admission, waits for one of the results handled at once (a small body that needed no
-admission), or is being handled, the orchestrator does not time the node out for the
-sub-task, for up to 30 minutes past its deadline.
+admission), or is being handled, the orchestrator does not time that node out for any
+sub-task it holds, each for up to 30 minutes past its deadline. A body waiting for
+admission is unread, so which sub-task it answers is not known yet.
 
 Many peer ids could together hold every stream and the whole budget. So when the
 orchestrator sends a peer a dispatch (`/wqc/tensor-dispatch/1.0.0`) or a PCS request
