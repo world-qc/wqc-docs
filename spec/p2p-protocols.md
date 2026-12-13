@@ -160,6 +160,13 @@ remembers each dispatch and PCS request it has sent and not had answered, for th
 the dispatch did. It sends `expect` only to a proxy whose `hello_ok` sets `expects`: an
 older proxy ends the session on an op it does not know.
 
+A node reconnects to a proxy that starts again and resends its answer at once, often
+before the orchestrator has connected and told its expectations. So until 10 seconds
+after the orchestrator's `hello`, an unknown peer's large body waits, unread and for at
+most 30 seconds, to become known instead of being refused; from then on it is refused as
+above. An orchestrator that starts again has nothing to tell: it fails the tasks it had
+in flight, without slashing their nodes, before it serves again.
+
 A peer id also costs nothing when it bids, so the proxy remembers which peers the
 orchestrator has dealt with. A peer is known for 24 hours after the orchestrator
 accepted its bid (`InboundOk`: the bid was signed by a registered operator with free
