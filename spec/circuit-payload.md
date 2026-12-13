@@ -44,7 +44,9 @@ selects the operation and `params` carries its operands.
 Qubit indices are **global** (relative to the submitted `qubit_count`) in a client
 payload. Submit and quote refuse with `400` a gate that names a qubit at or above
 `qubit_count`, or names its qubits in none of the shapes above (too few operands
-included), the gate nested in an `IF` and `MEASURE`'s qubit included. After slicing they are **local** to the compact register, so the same gate list
+included), the gate nested in an `IF` and `MEASURE`'s qubit included. They refuse a gate that names
+one qubit twice (`CNOT [1, 1]`, `CCNOT [0, 0, 1]`) as well, and so does `wqc-core`: the qubits of
+one gate are distinct. After slicing they are **local** to the compact register, so the same gate list
 carries different indices at different pipeline stages.
 
 ### 1.1 Two `params` dialects
@@ -299,6 +301,12 @@ Observable `id` must be unique within a request, and results are keyed by it. It
 expectation JSON write ids as keys without escaping, so an id has nothing to escape. An
 observable with no terms, an unknown Pauli character, or a length mismatch is rejected.
 `expectation` also forbids `MEASURE`, `RESET` and `IF` gates entirely.
+
+Each term reads the whole state: on every node of a v1 sub-task, and in the orchestrator
+for a state-vector leaf. The orchestrator gives the terms 5 ns per term, amplitude and
+qubit, over the qubits the circuit uses, adds that to a v1 sub-task's timeout, and refuses
+at submit and quote a task whose terms need more than 60 s (about 11,000 terms on 16 qubits,
+570 on 20; [`work-budget.md`](work-budget.md) §2).
 
 ## 8. OpenQASM linear subset
 
