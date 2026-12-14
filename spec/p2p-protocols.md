@@ -190,6 +190,12 @@ streams and drops one that finds the queue full. It does not offer the bid and r
 protocols. The orchestrator's streams to nodes are independent of each other, and one
 that is not opened and written within 20 s fails.
 
+A node keeps at most 64 inbound connections established and 16 in their handshake, and
+4 connections either way to one peer; past them an inbound connection is denied. Anyone
+can open one from a fresh key, and the node must still answer the orchestrator in time.
+The node dials the proxy itself, so its connection to the orchestrator is outbound and
+not counted.
+
 ## 3. Authentication
 
 Both directions authenticate with **Ed25519 detached signatures over a deterministic
