@@ -76,11 +76,12 @@ flowchart LR
 | Boundary | What crosses | Trust |
 | --- | --- | --- |
 | Service ↔ orchestrator HTTP | Submit, quote | Private network. A submit needs the service token (`WQC_SUBMIT_TOKEN`); the service (dashboard, scheduled tasks) has authenticated the client whose `client_id` it sends. Billing keys off `client_id` + Redis escrow |
-| Public ↔ orchestrator HTTP | `GET` task status, bootstrap, payout binding | Public edge, read-only |
+| Public ↔ orchestrator HTTP | `GET` task status, bootstrap, payout binding | Public edge, read-only. The orchestrator handles 32 of these reads at once and answers any past them `503` with `Retry-After` without queuing them, so a flood of them cannot slow the handling of results, which shares its process and Redis. A task id that is not a UUID is not found without a Redis read |
 | Node ↔ orchestrator HTTP | `GET /api/v1/p2p/bootstrap` only | Pins orchestrator PeerID and pubkey before P2P |
 | Node ↔ proxy libp2p | Announcements, bids, dispatch, results, PCS | rust-libp2p both sides. Inbound peer id must equal `node_id` |
 | Proxy ↔ orchestrator UDS | Length-prefixed JSON control frames. The proxy names each inbound stream's peer, so the socket is 0600 (a directory the proxy creates for it, 0700). The orchestrator decodes an inbound frame once. A result or leaf PCS body past its first 256 KiB waits, unread, for the orchestrator to admit it (`inbound_wait` / `inbound_go`); a peer neither reserved nor known is refused instead. The orchestrator admits first the bodies of peers whose answer it waits for (`reserved`), then the others, each oldest first, while its spare memory covers 256 MiB for each admitted body not yet handled, plus 256 MiB, and always at least one. Results that did not wait are handled at most `WQC_P2P_RESULT_CONCURRENCY` at a time (default 2; a 32 MiB result takes about 160 MiB to check) | Same host |
 | Node ↔ core | `/compute`, `/leaf_pcs` (optional `POST /verify`) | Typically localhost |
+| Operator ↔ node admin HTTP | `GET /status`, `/metrics`, `/health` (load, memory, capacity) | Unauthenticated. Binds `WQC_HTTP_HOST` (every interface by default, for probes and scrapes by host address); the miner binds it to the loopback |
 | Orchestrator ↔ FFI | Leaf / leaf-PCS / root verify (consensus) | In-process, no network |
 | Core / composer ↔ `wqc-stark-core` | Prove / compose / local verify | In-process, no network |
 | Orchestrator / composer / wrap ↔ Redis and CAS | State, queue, blobs | Private. Open-call leaf proofs and completed manifests use presigned GET |
@@ -323,7 +324,7 @@ Keep this thinner than the logical maps; hostnames and compose files go stale.
 
 | Plane | Typical members |
 | --- | --- |
-| Edge | TLS terminator + HTTP client (public testnet dashboard, or any API client) |
+| Edge | TLS terminator + HTTP client (public testnet dashboard, or any API client). From off the host, the dashboard is reached only through the terminator, which admits its allowlisted addresses; it publishes no port off the host |
 | Control | Orchestrator + p2p-proxy on one host (shared Unix socket), with the CPU-only `wqc-core` the orchestrator spot-checks with. Redis, composer, and (for thin wrap) snark-wrap as siblings on the same Redis and CAS |
 | Swarm | External `wqc-node` + `wqc-core` pairs (miners). Not co-located with the control plane in public testnet |
 
