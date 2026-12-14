@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.3.1
+  version: 0.4.0
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
@@ -24,7 +24,8 @@ info:
     This file defines the structural contract only.
 
     Some validation failures use `text/plain` (`net/http` `Error`); domain
-    errors on submit/get-task use JSON `{"error": "..."}`.
+    errors on submit/get-task use JSON `{"error": "..."}`. A `503` for public
+    reads handled at capacity is `text/plain`, with `Retry-After`.
   license:
     name: GPL-3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
@@ -252,7 +253,10 @@ paths:
       tags: [Tasks]
       summary: Task status, progress, and result URLs
       description: |
-        Unknown ids return `404` with `{"error":"task not found: …"}`.
+        Unknown ids return `404` with `{"error":"task not found: …"}`; an
+        id that is not a UUID returns `404` with `{"error":"task not found"}`.
+        Like the other public reads (bootstrap, payout), it answers `503`
+        with `Retry-After` while the orchestrator handles 32 of them at once.
 
         In-progress statuses: `pending`, `dispatched`, `finalizing`.
         While `finalizing`, `phase` is one of `waiting_pcs`,
@@ -297,6 +301,8 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
         "500":
           $ref: "#/components/responses/InternalErrorJSON"
+        "503":
+          $ref: "#/components/responses/PublicReadsBusy"
 
   /api/v1/p2p/bootstrap:
     get:
@@ -318,7 +324,12 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
         "503":
-          description: No dialable multiaddrs configured
+          description: |
+            No dialable multiaddrs configured, or 32 public reads are being
+            handled at once (then with `Retry-After`)
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             text/plain:
               schema:
@@ -518,6 +529,9 @@ paths:
     get:
       tags: [Payout]
       summary: Read the active payout binding (public)
+      description: |
+        Answers `503` with `Retry-After` while the orchestrator handles 32
+        public reads at once, as well as when the payout registry is off.
       operationId: getEconomyPayout
       parameters:
         - $ref: "#/components/parameters/OperatorIdPath"
@@ -547,7 +561,16 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          description: |
+            The payout registry is off, or 32 public reads are being handled
+            at once (then with `Retry-After`)
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            text/plain:
+              schema:
+                type: string
 
   /api/v1/economy/escrow/lock/preflight:
     post:
@@ -855,6 +878,12 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
 
 components:
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying
+      schema:
+        type: integer
+        minimum: 1
   parameters:
     TaskIdPath:
       name: task_id
@@ -912,6 +941,15 @@ components:
             type: string
     Unauthorized:
       description: Bad signature or missing settle-submit token
+      content:
+        text/plain:
+          schema:
+            type: string
+    PublicReadsBusy:
+      description: 32 public reads (task status, payout, bootstrap) are being handled at once; retry after the delay
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
       content:
         text/plain:
           schema:
