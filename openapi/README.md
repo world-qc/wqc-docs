@@ -13,8 +13,8 @@ disagree with the running service.
 | `core.yaml` | Node-local compute engine HTTP API, port 3000 | `wqc-core` `openapi/openapi.yaml` |
 
 `sources.json` records the exact implementation commit each snapshot was taken from.
-The implementation repositories are private, so this file is how a reader outside the
-organization pins down which revision the published contract corresponds to.
+`wqc-core` is public and `wqc-orchestrator` is private; this file is how a reader outside
+the organization pins down which revision each published contract corresponds to.
 
 ## Rendered output
 
