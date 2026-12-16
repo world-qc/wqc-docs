@@ -98,9 +98,11 @@ if [[ -n "${ORCH_SRC:-}" && -d "$ORCH_SRC" ]]; then
     go test ./internal/domain/operator/ ./internal/domain/result/ ./internal/domain/bid/ ./internal/application/service/ -count=1
   ) >"$UNIT_LOG" 2>&1
   unit_rc=$?
+  unit_note=$([[ "$unit_rc" -eq 0 ]] && echo ok || echo failed)
 else
-  echo "ORCH_SRC not set — skipping orchestrator unit tests (see examples/E2E.md §7)" | tee "$UNIT_LOG"
+  echo "ORCH_SRC not set to a checkout — skipping orchestrator unit tests (see examples/E2E.md §7)" | tee "$UNIT_LOG"
   unit_rc=0
+  unit_note="skipped (no ORCH_SRC)"
 fi
 set -e
 
@@ -109,11 +111,11 @@ set -e
   echo "Proof verify path: internal/application/service/proof_aggregator.go → VerifyRootProof"
   echo "Bid spoofing rejection: internal/infra/p2p/receiver.go (asymmetric signature verification)"
   echo "Unit evidence: operator bid signature mismatch; expectation consensus key mismatch; aggregator quorum trigger"
-  echo "go test exit=$unit_rc"
+  echo "go test exit=$unit_rc (unit tests $unit_note)"
 } | tee "$OUT/proof_tamper_notes.txt"
 
 if [[ "$quorum_pass" -eq 1 && "$unit_rc" -eq 0 ]]; then
-  record_pass "05_fault_injection" "quorum_task=$tid final=$st; unit_tests=ok"
+  record_pass "05_fault_injection" "quorum_task=$tid final=$st; unit_tests=$unit_note"
   exit 0
 fi
 if [[ "$quorum_pass" -eq 1 && "$unit_rc" -ne 0 ]]; then
