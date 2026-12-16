@@ -175,7 +175,7 @@ TotalFee = 1.125 WQC
 
 `high` on the same slice is $2.25$ WQC before the quorum coefficient. With `required_votes = 2` the client per-slice bound is $1.4\times$ that TotalFee for both tiers, so `high` escrow is twice `normal`.
 
-A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \times 32 / 2^{20} \rceil = 25$ MiB. A scalar parent whose circuit is a chain, and which fits in 2048 qubits, is one slice. A 50-qubit scalar whose widest site-order cut has width above 128 is still one slice when a time split fits; it becomes two (or more) only when that cutwidth exceeds χ and no time split fits — not `2^(50-26)`. Dispatch still uses each bid's `max_mps_qubits` for the memory stop; the bond stop is that cutwidth / time-split plan ([`mps-scalar.md`](mps-scalar.md) §5).
+A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \times 32 / 2^{20} \rceil = 25$ MiB. A scalar parent whose circuit is a chain, and which fits in 2048 qubits, is one slice. A 50-qubit scalar whose widest site-order cut has width above 128 is still one slice when a time split fits; it is rejected when that cutwidth exceeds χ and neither an exact tree nor a time split fits (§3.1). Dispatch still uses each bid's `max_mps_qubits` for the memory stop; the bond stop is that cutwidth / time-split plan ([`mps-scalar.md`](mps-scalar.md) §5).
 
 ---
 
