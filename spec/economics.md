@@ -32,10 +32,12 @@ Gas_quantum = α·VRAM_MiB + β·GateCount + γ·TraceRows + SampleCost + Observ
 fri_bps     = tier table (below): low 5000, normal 10000, high 20000, ultra 25000
 TotalFee    = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
               (pWQC; BaseFee in sWQC / gas; normal tier is fri_bps = 10000)
-R_compute   = TotalFee × 40 / 100             (pWQC, per quorum majority node)
+R_compute   = TotalFee × 40 / 100 / required_votes
+                                              (pWQC, per quorum majority node)
 R_pcs       = TotalFee × 40 / 100             (pWQC, once per slice PCS delivery)
-Burn        = TotalFee × 20 / 100             (pWQC)
-R_net       = R_compute + R_pcs               (80%, worker budget)
+R_net       = required_votes × R_compute + R_pcs
+                                              (80%, worker budget)
+Burn        = TotalFee − R_net                (pWQC: 20%, and what the divisions leave)
 ```
 
 | Symbol | Meaning | Normative source |
@@ -48,7 +50,7 @@ R_net       = R_compute + R_pcs               (80%, worker budget)
 | `BaseFee` | WQC per gas, stored as sWQC | Locked per parent task at submit; may adjust globally between tasks |
 | `fri_bps` | TotalFee scale vs `normal`, per tier | `low` 5000, `normal` 10000, `high` 20000, `ultra` / empty / unknown 25000 |
 
-`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size is a separate multiplier in the escrow bound (§3.1): `normal` and `high` both use `required_votes = 2`, so their price gap is the FRI factor alone (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split. Integer division is in Planck.
+`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size (`low` 1, `normal` and `high` 2, `ultra` 3) does not change what a client pays: the majority nodes share the 40% compute part equally, so a sub-task costs its `TotalFee` at every tier, and `fri_bps` alone prices the tier (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split. Integer division is in Planck.
 
 VRAM is measured in **MiB**, not KiB, so default coefficients keep per-slice rewards compatible with the 210M supply.
 
@@ -60,7 +62,7 @@ Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may e
 
 | Role | Count | Earns |
 | --- | --- | --- |
-| **Quorum majority** | up to `required_votes` | `R_compute` each |
+| **Quorum majority** | `required_votes` | `R_compute` each, an equal share of the 40% compute part |
 | **PCS delivery** | exactly one successful delivery per slice | `R_pcs` once |
 | **Burn reserve** | per slice | `Burn` (may fund stragglers; remainder burned) |
 
@@ -96,7 +98,7 @@ Off-chain ledgers (testnet Redis) may **accrue** rewards at quorum / PCS / strag
 ```
 estimated_slices = 1                  (2^30, and rejected, for a scalar that cannot run as one leaf)
 TotalFee         = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
-per_slice        = TotalFee × (0.40×required_votes + 0.40 + 0.20)
+per_slice        = TotalFee                (40% compute, shared by the votes + 40% R_pcs + 20% burn)
 escrow           = estimated_slices × per_slice × safety_factor
 ```
 
@@ -156,7 +158,7 @@ Out of scope for on-chain settlement: DHT multi-orchestrator, replacing libp2p P
 ```
 Gas        = 6
 TotalFee   = 0.006 WQC
-R_compute  = 0.0024 WQC (per majority node)
+R_compute  = 0.0012 WQC (per majority node, required_votes = 2)
 R_pcs      = 0.0024 WQC
 Burn       = 0.0012 WQC
 ```
@@ -173,7 +175,7 @@ Gas      = 1125
 TotalFee = 1.125 WQC
 ```
 
-`high` on the same slice is $2.25$ WQC before the quorum coefficient. With `required_votes = 2` the client per-slice bound is $1.4\times$ that TotalFee for both tiers, so `high` escrow is twice `normal`.
+`high` on the same slice is $2.25$ WQC. The client's per-slice bound is the TotalFee itself, so `high` escrow is twice `normal`.
 
 A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \times 32 / 2^{20} \rceil = 25$ MiB. A scalar parent whose circuit is a chain, and which fits in 2048 qubits, is one slice. A 50-qubit scalar whose widest site-order cut has width above 128 is still one slice when a time split fits; it is rejected when that cutwidth exceeds χ and neither an exact tree nor a time split fits (§3.1). Dispatch still uses each bid's `max_mps_qubits` for the memory stop; the bond stop is that cutwidth / time-split plan ([`mps-scalar.md`](mps-scalar.md) §5).
 
