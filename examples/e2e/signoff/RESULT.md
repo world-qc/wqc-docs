@@ -39,6 +39,6 @@ off the stack after the changes merged since the previous signoff (2026-11-22), 
 - Leaf schemes during the run (orchestrator log): 17 compose jobs with `scheme=sv_stark_v2`, 10 with the v1 scheme, and 8 tasks dispatched as v1 ("task has no v2 leaf"). Both paths are exercised.
 - Three of the five cores are configured for WebGPU. The devnet has no GPU, so they fall back to the CPU. Before wqc-core #62 they did not list bit 16, their nodes bid on no v1 task, and steps 01 and 02 failed on this same configuration.
 - The core image was rebuilt from `main` before the run, and the orchestrator's verifier library (`libwqc_stark_verifier.so`, linux arm64) from wqc-stark-engine `main`. The library in place until then was the one of the previous signoff.
-- Set `ORCH_SRC` for step 05. Without it the unit tests are skipped, and `DRILLS.md` still says `unit_tests=ok`.
+- Set `ORCH_SRC` for step 05. Without it the unit tests are skipped, and `DRILLS.md` says `unit_tests=skipped`.
 - The orchestrator log of the run has no slash. Its 18 finished spot checks all passed.
 - The whole run took about 5 minutes.
