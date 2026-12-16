@@ -2,7 +2,7 @@
 
 ### ~ A Decentralized Quantum Simulation Protocol to Shatter Centralized Hegemony ~
 
-v0.5 restates v0.4 and prices the client's `security_level` in $\text{Total Fee}$. The fee is multiplied by the outer FRI query count relative to `normal` (16 queries): `low` $0.5\times$, `normal` $1\times$, `high` $2\times$, `ultra` $2.5\times$. The proof pipeline and the 20% burn are unchanged. Slicing (§3.1) is unchanged as the target design; today every task runs as one leaf (§5.2.1). Normative integers: [`economics.md`](../spec/economics.md) §2.
+v0.5 restates v0.4 and prices the client's `security_level` in $\text{Total Fee}$. The fee is multiplied by the outer FRI query count relative to `normal` (16 queries): `low` $0.5\times$, `normal` $1\times$, `high` $2\times$, `ultra` $2.5\times$. The proof pipeline and the 20% burn are unchanged, except that the SNARK wrap required for mainnet is now the **v2 wrap** (§3.5), which replaces v0.4's thick wrap. Slicing (§3.1) is unchanged as the target design; today every task runs as one leaf (§5.2.1). Normative integers: [`economics.md`](../spec/economics.md) §2.
 
 ---
 
@@ -227,14 +227,18 @@ Recursive aggregation solves *verification fan-out*: one root STARK attests the 
 
 $$\pi_{\text{Root}} \;\longrightarrow\; \pi_{\text{snark}}$$
 
-An off-chain wrap prover (a Redis/CAS worker alongside the composer) produces a **Groth16 argument over BN254** whose public inputs bind the settled task commitments—notably $\mathrm{keccak256}(\pi_{\text{Root}})$, the economics receipt hash, and RecAgg header digests. The L2 settlement contract runs only a pairing check on $\pi_{\text{snark}}$ and then pays, burns, and refunds atomically.
+An off-chain wrap prover (a Redis/CAS worker alongside the composer) produces a **Groth16 argument over BN254** whose public inputs bind the settled task; what they carry depends on the wrap (below). The L2 settlement contract runs only a pairing check on $\pi_{\text{snark}}$ and then pays, burns, and refunds atomically.
 
-Two wrap depths are distinguished:
+Two wraps are distinguished:
 
-* **Thin wrap** — settle-aligned public inputs and RecAgg header bindings. Suitable for private rehearsal and KPI locks; it does **not** claim bit-for-bit equivalence with off-chain `verify_root_proof` (host-only PCS payloads are not fully re-checked in-circuit).
-* **Thick wrap** — Plonky3 verifier gadgets in-circuit, thickened toward equivalence with `verify_root_proof`, after which mainnet can treat on-chain finalize as full root validity.
+* **Thin wrap** — settle-aligned public inputs ($\mathrm{keccak256}(\pi_{\text{Root}})$, the economics receipt hash) and RecAgg header bindings. Suitable for private rehearsal and KPI locks; it does **not** claim bit-for-bit equivalence with off-chain `verify_root_proof` (host-only PCS payloads are not fully re-checked in-circuit).
+* **v2 wrap** — for roots built from state-vector leaves ([`zk-STARK.md`](../spec/zk-STARK.md) §8.5). Further recursion layers bring the root to one fixed shape (a root that does not reach it cannot be wrapped), and one Groth16 circuit, the same for every task, re-runs the verifier circuit of the last layer. Its only public input is a **wrap digest** that binds the task's sub-tasks, the nodes that proved them, their circuits, and their results. A valid $\pi_{\text{snark}}$ therefore shows that the root itself verifies, and mainnet can treat it as root validity.
 
-Phase 3 may still use **optimistic settlement** as a **rehearsal / fallback** (commit root/receipt hashes, challenge window, dispute via off-chain STARK verify) while the wrap track matures. **Mainnet validity finality** is defined by the SNARK-wrap path—thick wrap toward ≡ `verify_root_proof`—not by optimistic commit alone. Normative cryptographic detail lives in the protocol specs (`zk-STARK` for $\pi_{\text{Root}}$; `zk-SNARK` for $\pi_{\text{snark}}$).
+The v2 wrap does not prove the economics: the root hash, the receipt hash, and the payouts are claims the relayer commits at settle. Nodes check them against the published evidence during a challenge window before finalize ([`zk-SNARK.md`](../spec/zk-SNARK.md) §11.6).
+
+> **Implementation status.** The v2 wrap has run end to end on devnet with test-only keys. An external audit and a key ceremony remain before mainnet. Tasks without a state-vector leaf have no v2 wrap and do not settle on-chain on this path.
+
+Phase 3 may still use **optimistic settlement** as a **rehearsal / fallback** (commit root/receipt hashes, challenge window, dispute via off-chain STARK verify) while the wrap track matures. **Mainnet validity finality** is defined by the SNARK-wrap path—the v2 wrap—not by thin wrap or optimistic commit alone. Normative cryptographic detail lives in the protocol specs (`zk-STARK` for $\pi_{\text{Root}}$; `zk-SNARK` for $\pi_{\text{snark}}$).
 
 ```mermaid
 graph LR
@@ -389,7 +393,7 @@ As the culmination of Phase 2, a **Public Testnet**—an open verification envir
 Following sufficient operational track record and security audits on the Public Testnet, the protocol transitions to the production environment (Mainnet), achieving full societal implementation of the tokenomics.
 
 * **Atomic on-chain settlement**: End the provisional Redis-based operation of the testnet; deploy complete on-chain settlement on L2 smart contracts. After an economics receipt, one settlement action pays Workers, burns 20%, and refunds unused escrow. Genuine \$WQC with real value and the Foundation's 5-year linear lock-up (vesting) contract are activated on-chain.
-* **SNARK-wrap validity path (mainnet gate)**: A wrap prover reduces $\pi_{\text{Root}}$ to $\pi_{\text{snark}}$ (Groth16 / BN254). L2 `finalizeWithProof` verifies the wrap, then executes the same pay / burn / refund. Thin wrap is an intermediate statement for rehearsal and KPI locks; **thick wrap toward ≡ `verify_root_proof` is the soundness gate for mainnet validity** (§3.5).
+* **SNARK-wrap validity path (mainnet gate)**: A wrap prover reduces $\pi_{\text{Root}}$ to $\pi_{\text{snark}}$ (Groth16 / BN254). L2 `finalizeWithProof` verifies the wrap, then executes the same pay / burn / refund. Thin wrap is an intermediate statement for rehearsal and KPI locks; **the v2 wrap is the soundness gate for mainnet validity** (§3.5), after an external audit and a key ceremony.
 * **Optimistic path (rehearsal / fallback only)**: Commit root and receipt hashes with a challenge window and off-chain STARK dispute. Useful for private L2 rehearsal and as an operational fallback while the wrap gate matures—**not** a substitute for the SNARK-wrap mainnet soundness claim.
 * **Stable Operation Beyond 50 Qubits**: Optimize the Swarm power of globally distributed wideband nodes to stably accept and process universal quantum circuit simulations exceeding 50 qubits—beyond the limits of a single superclass supercomputer—as commercial and scientific tasks.
 
