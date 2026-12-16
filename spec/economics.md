@@ -28,7 +28,7 @@ All fee, reward, burn, and escrow amounts are **Planck integers**. No floating-p
 The atomic billing unit is one **sub-task** (one slice execution + one leaf STARK). An exact-tree scalar slice is the full parent register ([`contraction-tree.md`](contraction-tree.md)). Every other slice is a compact register.
 
 ```
-Gas_quantum = α·VRAM_MiB + β·GateCount + γ·TraceRows
+Gas_quantum = α·VRAM_MiB + β·GateCount + γ·TraceRows + SampleCost + ObservableCost
 fri_bps     = tier table (below): low 5000, normal 10000, high 20000, ultra 25000
 TotalFee    = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
               (pWQC; BaseFee in sWQC / gas; normal tier is fri_bps = 10000)
@@ -43,6 +43,8 @@ R_net       = R_compute + R_pcs               (80%, worker budget)
 | `VRAM_MiB` | Peak workspace size | Scalar with an exact tree ([`contraction-tree.md`](contraction-tree.md)): $\lceil \mathrm{peak\_bytes} / 2^{20} \rceil$. Other scalar (`statevector_scalar`, or an empty `output_mode`) with no tree: $\lceil N \chi^{2} \times 32 / 2^{20} \rceil$ with $\chi = \min(\mathrm{task}, 128)$ (task χ 0 means 128). `sample_counts` and `expectation`: $\lceil 2^{q} \times 16 / 2^{20} \rceil$ for compact width $q$ |
 | `GateCount` | Pruned gate list length | Length of the dispatched circuit |
 | `TraceRows` | STARK execution trace rows | $\max(4, \mathrm{GateCount}+1)$ of the dispatched sub-task. A worker's work report is not signed or bound by its proof: it is an observation and sets no fee, reward or slash |
+| `SampleCost` | Shots drawn | $\lfloor \mathrm{shots} / 1024 \rfloor$ of the dispatched sub-task; 0 without shots. No coefficient (fixed at 1) |
+| `ObservableCost` | Pauli terms evaluated | $\lfloor \mathrm{terms} / 64 \rfloor$, counting the Pauli terms of all the sub-task's observables; 0 without observables. No coefficient (fixed at 1) |
 | `BaseFee` | WQC per gas, stored as sWQC | Locked per parent task at submit; may adjust globally between tasks |
 | `fri_bps` | TotalFee scale vs `normal`, per tier | `low` 5000, `normal` 10000, `high` 20000, `ultra` / empty / unknown 25000 |
 
@@ -163,7 +165,7 @@ The same circuit at `high` (`fri_bps = 20000`) has TotalFee $= 0.012$ WQC. At `l
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 
-Dense workspace. `security_level = normal`:
+Dense workspace. `security_level = normal`, fewer than 1,024 shots and fewer than 64 Pauli terms, so `SampleCost` and `ObservableCost` are 0:
 
 ```
 VRAM_MiB = 1024, GateCount = 50, TraceRows = 51
@@ -173,7 +175,7 @@ TotalFee = 1.125 WQC
 
 `high` on the same slice is $2.25$ WQC before the quorum coefficient. With `required_votes = 2` the client per-slice bound is $1.4\times$ that TotalFee for both tiers, so `high` escrow is twice `normal`.
 
-A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \times 32 / 2^{20} \rceil = 25$ MiB. A scalar parent whose circuit is a chain, and which fits in 2048 qubits, is one slice. A 50-qubit scalar whose widest site-order cut has width above 128 is still one slice when a time split fits; it becomes two (or more) only when that cutwidth exceeds χ and no time split fits — not `2^(50-26)`. Dispatch still uses each bid's `max_mps_qubits` for the memory stop; the bond stop is that cutwidth / time-split plan ([`mps-scalar.md`](mps-scalar.md) §5).
+A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \times 32 / 2^{20} \rceil = 25$ MiB. A scalar parent whose circuit is a chain, and which fits in 2048 qubits, is one slice. A 50-qubit scalar whose widest site-order cut has width above 128 is still one slice when a time split fits; it is rejected when that cutwidth exceeds χ and neither an exact tree nor a time split fits (§3.1). Dispatch still uses each bid's `max_mps_qubits` for the memory stop; the bond stop is that cutwidth / time-split plan ([`mps-scalar.md`](mps-scalar.md) §5).
 
 ---
 
