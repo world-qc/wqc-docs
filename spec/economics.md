@@ -165,7 +165,7 @@ The same circuit at `high` (`fri_bps = 20000`) has TotalFee $= 0.012$ WQC. At `l
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 
-Dense workspace. `security_level = normal`:
+Dense workspace. `security_level = normal`, fewer than 1,024 shots and fewer than 64 Pauli terms, so `SampleCost` and `ObservableCost` are 0:
 
 ```
 VRAM_MiB = 1024, GateCount = 50, TraceRows = 51
