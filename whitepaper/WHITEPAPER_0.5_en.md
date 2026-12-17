@@ -290,10 +290,10 @@ The release rate, the reward formula, how the open tasks are chosen, and how the
 
 When clients request quantum circuit simulation, fees consumed are computed as **quantum gas**. Required gas for one task is:
 
-$$\begin{aligned}
-\text{Gas}_{\text{quantum}}(C, \pi) = {} & \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{GateCount}(C) + \gamma \cdot \text{TraceRows}(\pi) \\
-& + \text{SampleCost} + \text{ObservableCost}
-\end{aligned}$$
+$$\begin{gathered}
+\text{Gas}_{\text{quantum}}(C, \pi) = \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{GateCount}(C) + \gamma \cdot \text{TraceRows}(\pi) \\
+{} + \text{SampleCost} + \text{ObservableCost}
+\end{gathered}$$
 
 * $\text{VRAM}_{\text{peak}}$: Peak workspace of the computation, in MiB.
 * $\text{GateCount}$: Number of gates in the circuit.
