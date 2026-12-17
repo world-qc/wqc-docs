@@ -104,7 +104,7 @@ Where:
 * $M_{\text{level}}$: Multiplier of the security level the client chooses ($1$ at `normal`; §4.2).
 * $\text{Total Fee}$: What the client pays for the task. It is escrowed at submission, and whatever is not spent is refunded.
 
-Of each settled $\text{Total Fee}$, **20% is burned** and the remaining **80%** is the worker reward budget $R_{\text{net}}$, shared by the nodes that computed the result and the node that delivered its proof (§4.3).
+Of each settled $\text{Total Fee}$, **20% is burned** and the remaining **80%** is the worker reward budget $R_{\text{net}}$, shared by the nodes that computed the result and the one node that delivered the proof data for it (§4.3).
 
 ASIC resistance in the WQC network—preventing governance oligopoly by giant specialized miners—is permanently enforced not by artificial memory-hard functions but by two **endogenous hardware barriers**:
 
@@ -344,7 +344,7 @@ When the global pending task queue exceeds a threshold, $\text{BaseFee}$ rises a
 
 To provide permanent deflationary pressure (upward price pressure) on the WQC ecosystem, **20% of total fees ($\text{Total Fee}$) paid by clients is immediately sent to a burn address by smart contract at settlement and permanently destroyed (burned)**.
 
-The fee is split by integer arithmetic. The $V$ nodes whose results agree share 40% equally, the node that delivers the proof earns 40%, and the rest is burned:
+The fee is split by integer arithmetic. The $V$ nodes whose results agree share 40% equally. Another 40% is paid once, to the one node that delivers the full proof data from which the task's final proof is built. The rest is burned:
 
 $$R_{\text{compute}} = \left\lfloor \frac{\lfloor \text{Total Fee} \times 40 \div 100 \rfloor}{V} \right\rfloor \quad \text{(per node)}$$
 
@@ -352,7 +352,7 @@ $$R_{\text{proof}} = \lfloor \text{Total Fee} \times 40 \div 100 \rfloor$$
 
 $$R_{\text{net}} = V \times R_{\text{compute}} + R_{\text{proof}}, \qquad \text{Burn Amount} = \text{Total Fee} - R_{\text{net}}$$
 
-(Here $\lfloor \dots \rfloor$ denotes integer division. The remainders it truncates are burned.) For example, a `normal` task with a $\text{Total Fee}$ of 100 pays 20 to each of two computing nodes and 40 for the proof, and burns 20. A correct result that arrives after the agreement earns a small bonus, taken from the burn.
+(Here $\lfloor \dots \rfloor$ denotes integer division. The remainders it truncates are burned.) For example, a `normal` task with a $\text{Total Fee}$ of 100 pays 20 to each of two computing nodes and 40 to the node that delivers the proof data, and burns 20. A correct result that arrives after the agreement earns a small bonus taken from the burn, so slightly less than 20% is burned in that case.
 
 ```mermaid
 graph LR
@@ -371,7 +371,9 @@ graph LR
 
 The higher WQC usage (compute demand), the more \$WQC is burned. Circulating supply changes by what is released (§4.1) less what is burned:
 
-$$\frac{d(\text{Circulating Supply})}{dt} = \text{Release}(t) - 0.20 \times \sum_{i} \text{Total Fee}_i$$
+$$\frac{d(\text{Circulating Supply})}{dt} = \text{Release}(t) - \text{Burn}(t)$$
+
+Here $\text{Burn}(t)$ is everything burned per unit of time: the $\text{Burn Amount}$ of each settled task, less the bonuses for late results, plus what slashing confiscates.
 
 While the release is large, circulating supply can grow. Once burning exceeds the declining release, it shrinks. What is burned is never reissued.
 
