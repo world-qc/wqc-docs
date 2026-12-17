@@ -137,37 +137,12 @@ graph LR
 
     C1["Root Proof: π_Root<br>(Verified in O(1))"]
 
-    subgraph J1 [ ]
-        direction TB
-        j1(( ))
-    end
-    subgraph J2 [ ]
-        direction TB
-        j2(( ))
-    end
-    subgraph J3 [ ]
-        direction TB
-        j3(( ))
-    end
-
-    A1 ---> j1
-    A2 ---> j1
-    j1 ---> B1
-
-    A3 ---> j2
-    A4 ---> j2
-    j2 ---> B2
-
-    B1 ---> j3
-    B2 ---> j3
-    j3 ---> C1
-
-    style j1 fill:none,stroke:none,width:0px,height:0px
-    style j2 fill:none,stroke:none,width:0px,height:0px
-    style j3 fill:none,stroke:none,width:0px,height:0px
-    style J1 fill:none,stroke:none
-    style J2 fill:none,stroke:none
-    style J3 fill:none,stroke:none
+    A1 ---> B1
+    A2 ---> B1
+    A3 ---> B2
+    A4 ---> B2
+    B1 ---> C1
+    B2 ---> C1
 ```
 
 Through this compression pipeline, the validity of thousands or tens of thousands of node computations converges to a single root proof ($\pi_{\text{Root}}$).
@@ -220,6 +195,7 @@ The foundation of consensus lies in **deterministic verification**. Yet quantum-
 WQC resolves this dilemma of **deterministic consensus** and **probabilistic sampling** through a **deterministic resampling pipeline**.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 graph TD
     A["Unitary TN Contraction + STARK Execution Trace"] --> B["Born Probability Derivation (Deterministic)"]
     B --> C["PRNG(Seed) + Inverse CDF Sampling (Deterministic)"]
@@ -275,6 +251,7 @@ Total \$WQC supply is fixed at **210,000,000 \$WQC** (integer form: $210,000,000
 To secure initial contributors and sustained ecosystem development, total supply is strictly allocated and locked by smart contract at the following ratios:
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 graph LR
     TS["<b>Total Supply</b><br><small>210,000,000 $WQC</small>"]
     MN["<b>D-PoUW Mining Pool</b><br><small>Useful Work Mining Rewards</small>"]
@@ -313,7 +290,10 @@ The release rate, the reward formula, how the open tasks are chosen, and how the
 
 When clients request quantum circuit simulation, fees consumed are computed as **quantum gas**. Required gas for one task is:
 
-$$\text{Gas}_{\text{quantum}}(C, \pi) = \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{GateCount}(C) + \gamma \cdot \text{TraceRows}(\pi) + \text{SampleCost} + \text{ObservableCost}$$
+$$\begin{aligned}
+\text{Gas}_{\text{quantum}}(C, \pi) = {} & \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{GateCount}(C) + \gamma \cdot \text{TraceRows}(\pi) \\
+& + \text{SampleCost} + \text{ObservableCost}
+\end{aligned}$$
 
 * $\text{VRAM}_{\text{peak}}$: Peak workspace of the computation, in MiB.
 * $\text{GateCount}$: Number of gates in the circuit.
@@ -355,6 +335,7 @@ $$R_{\text{net}} = V \times R_{\text{compute}} + R_{\text{proof}}, \qquad \text{
 (Here $\lfloor \dots \rfloor$ denotes integer division. The remainders it truncates are burned.) For example, a `normal` task with a $\text{Total Fee}$ of 100 pays 20 to each of two computing nodes and 40 to the node that delivers the proof data, and burns 20. A correct result that arrives after the agreement earns a small bonus taken from the burn, so slightly less than 20% is burned in that case.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 graph LR
     CP["<b>Client Payment</b><br><small>Total Fee</small>"]
     WN["<b>Worker Nodes</b><br><small>Reward for labor</small>"]
