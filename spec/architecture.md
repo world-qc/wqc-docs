@@ -315,7 +315,7 @@ Normative fees, escrow, identities, and on-chain settlement rules:
 Architecture constraints that economics must satisfy:
 
 - **Escrow as the unit of commitment.** Every task carries an upfront escrow computed from
-  the compact-register slice bound, quorum size, and FRI tier. The escrow is the maximum
+  the compact-register slice bound and the security tier. The escrow is the maximum
   the client can lose and the miners' guarantee of payment.
 - **Gas market.** The price of work reflects supply (miner capacity) and demand (queued
   tasks); the mechanism must be transparent and not manipulable by the coordinator.

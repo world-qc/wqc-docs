@@ -2,7 +2,9 @@
 
 ### ~ A Decentralized Quantum Simulation Protocol to Shatter Centralized Hegemony ~
 
-v0.5 restates v0.4 and prices the client's `security_level` in $\text{Total Fee}$. The fee is multiplied by the outer FRI query count relative to `normal` (16 queries): `low` $0.5\times$, `normal` $1\times$, `high` $2\times$, `ultra` $2.5\times$. The proof pipeline and the 20% burn are unchanged, except that the SNARK wrap required for mainnet is now the **v2 wrap** (§3.5), which replaces v0.4's thick wrap. Slicing (§3.1) is unchanged as the target design; today every task runs as one leaf (§5.2.1). Normative integers: [`economics.md`](../spec/economics.md) §2.
+*Version 0.5, December 2026*
+
+**Abstract.** World Quantum Computer (WQC) is a peer-to-peer protocol for quantum-circuit simulation. Clients pay to have circuits simulated. Independent worker nodes compute the results on ordinary hardware and prove their work, and a result is accepted on proofs, on agreement between nodes, and on stake that a dishonest node loses. The useful computation itself takes the place of the hash puzzles of Proof of Work. This paper sets out why such a network is needed, how it computes and verifies, how the \$WQC token pays for it, and how it grows into a network without a central operator. It describes the design; §5 says how much of it runs today. The exact rules are in the protocol specifications: [economics](https://github.com/world-qc/wqc-docs/blob/main/spec/economics.md), [zk-STARK](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-STARK.md), [zk-SNARK](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-SNARK.md), and [architecture](https://github.com/world-qc/wqc-docs/blob/main/spec/architecture.md).
 
 ---
 
@@ -12,7 +14,7 @@ v0.5 restates v0.4 and prices the client's `security_level` in $\text{Total Fee}
 
 Throughout the history of modern computing, the internet and cryptography have served as shields protecting individual sovereignty and privacy. Yet the "dawn of quantum computing" we face today carries an acute crisis of centralization—one that threatens to overturn the decentralized balance of power built over decades.
 
-Developing and operating practical quantum computers (QPUs) requires capital investments on the order of hundreds of billions of yen, dilution refrigerators that maintain millikelvin temperatures, and highly specialized academic teams. These physical and economic constraints have produced an **oligopoly of quantum computing resources** dominated by a handful of nation-states, national-scale technology giants (Big Tech), and military-industrial complexes.
+Developing and operating practical quantum computers (QPUs) requires capital investments on the order of billions of US dollars, dilution refrigerators that maintain millikelvin temperatures, and highly specialized academic teams. These physical and economic constraints have produced an **oligopoly of quantum computing resources** dominated by a handful of nation-states, national-scale technology giants (Big Tech), and military-industrial complexes.
 
 The future this monopoly portends is censorship of scientific freedom and the entrenchment of inequality. Access to the computational power that will decide "the next century of wealth and security"—new drug discovery, breakthrough molecular simulation of novel materials, financial market optimization, and the breaking of public-key cryptography (RSA, elliptic-curve cryptography, and the like) that underpins modern secure society—is now fully controlled by the private clouds of gatekeeping monopolists. They hold the power to vet **who** computes and **for what purpose**, and to block or censor any computation that conflicts with their interests or national strategy at any time.
 
@@ -53,13 +55,13 @@ Memory demand grows **exponentially** with qubit count.
 | --- | --- | --- |
 | **30 Qubits** | ~16 GiB | Typical consumer PC ceiling |
 | **40 Qubits** | ~16 TiB | High-end data-center server clusters |
-| **50 Qubits** | ~16 PiB | Entire memory of world-class petascale supercomputers (beyond practical limits) |
+| **50 Qubits** | ~16 PiB | More than the memory of today's largest supercomputers (beyond practical limits) |
 
 Building a single colossal supercomputer that can fully hold a state vector beyond 50 qubits is **physically impossible** under modern semiconductor physics and cost-effectiveness (ROI). This is **the Memory Wall**. Approaches that confine resources to one chassis or a closed cluster linked by a single high-speed internal bus have already hit theoretical limits.
 
 ### 2.3 The Futility of PoW: A Paradigm Shift from Thermodynamic Waste to Useful Work (PoUW)
 
-Since Bitcoin's birth in 2008, Proof of Work (PoW) has proven the most robust method for eliminating centralized intermediaries and achieving trustless consensus. From a thermodynamic perspective, however, conventional PoW carries a fatal flaw.
+Since the Bitcoin paper of 2008, Proof of Work (PoW) has proven the most robust method for eliminating centralized intermediaries and achieving trustless consensus. From a thermodynamic perspective, however, conventional PoW carries a fatal flaw.
 
 Mining farms worldwide consume gigawatts executing **mathematically meaningless brute-force computation**: repeatedly changing a nonce until a hash function output meets a difficulty target. The resulting hash is consumed only to finalize the next block—dumping enormous heat and carbon into the environment while contributing **not a single bit** to human knowledge or scientific progress.
 
@@ -87,23 +89,22 @@ The greatest advantage of this mathematical decomposition is that **Worker Nodes
 
 The sum is over amplitudes, so it holds as written for `statevector_scalar`. Counts and expectation values are quadratic in the amplitudes, so those modes restrict which axes may be fixed (§3.4.2).
 
-> **Implementation status.** Today every task runs as one leaf. The Orchestrator fixes only wires that no gate touches, each on its $|0\rangle$ branch, which is then the whole answer. A scalar runs as one exact contraction tree or one MPS leaf. A task that fits none of these fails instead of returning an approximate value. Splitting a task into several branches and summing them is not implemented yet.
-
 ### 3.2 Deterministic Proof of Useful Work (D-PoUW)
 
 WQC eliminates the power waste of nondeterministic hash brute force entirely. **The process of executing quantum simulation (tensor contraction) and cryptographically proving its validity** becomes the network's security anchor (PoUW).
 
 Worker Node $n$ receives tasks not governed by luck but **deterministic** incentive rewards proportional to computational complexity and the cost of generating the zk-STARK proof $\pi$ that guarantees it. Client payment and worker receipt are related but not identical:
 
-$$\text{Total Fee (Planck)} = \text{Gas}_{\text{quantum}}(C, \pi) \times \text{BaseFee} \times 10^{9} \times \frac{\text{FRI queries}}{16}$$
+$$\text{Total Fee (Planck)} = \text{Gas}_{\text{quantum}}(C, \pi) \times \text{BaseFee} \times 10^{9} \times M_{\text{level}}$$
 
 Where:
 
 * $\text{Gas}_{\text{quantum}}(C, \pi)$: Endogenous **quantum gas** (dimensionless gas units) integrating memory and compute cost of contracting circuit $C$, plus algebraic cost (NTT, etc.) of generating zk-STARK proof $\pi$.
 * $\text{BaseFee}$: Gas unit price in **Shannon per gas** ($10^{-9}$ \$WQC / gas), set by network-wide supply–demand. The factor $10^{9}$ converts Shannon→Planck so settlement math stays in Planck integers (§4.2).
-* $\text{Total Fee}$: What the client pays for the task (before escrow refunds of unused headroom). The FRI factor is $1$ at `normal` (16 queries); `high` is $2$. See §4.2.
+* $M_{\text{level}}$: Multiplier of the security level the client chooses ($1$ at `normal`; §4.2).
+* $\text{Total Fee}$: What the client pays for the task. It is escrowed at submission, and whatever is not spent is refunded.
 
-Of each settled $\text{Total Fee}$, **20% is burned** and the remaining **~80%** is the worker reward budget $R_{\text{net}}$ (further split across compute / PCS roles in the normative economics spec). Tokenomics detail: §4.2–§4.3.
+Of each settled $\text{Total Fee}$, **20% is burned** and the remaining **80%** is the worker reward budget $R_{\text{net}}$, shared by the nodes that computed the result and the one node that delivered the proof data for it (§4.3).
 
 ASIC resistance in the WQC network—preventing governance oligopoly by giant specialized miners—is permanently enforced not by artificial memory-hard functions but by two **endogenous hardware barriers**:
 
@@ -171,9 +172,17 @@ graph LR
 
 Through this compression pipeline, the validity of thousands or tens of thousands of node computations converges to a single root proof ($\pi_{\text{Root}}$).
 
-> **Implementation status.** The root accepts several leaves ([`zk-STARK.md`](../spec/zk-STARK.md) §8.5), but today each task yields one leaf (§3.1).
-
 Aggregation is designed in stages: starting from native leaf-level STARK verification, progressing to binary tree combination via Aggregation STARK that binds child proof digests, and ultimately reaching full in-circuit recursion. Off-chain verifiers (Orchestrator FFI, aggregators, clients) check $\pi_{\text{Root}}$ directly. For **on-chain** settlement, raw $\pi_{\text{Root}}$ remains too large for L2 gas at current profiles; Layer-2 therefore verifies a succinct **SNARK wrap** $\pi_{\text{snark}}$ of that root (§3.5), not the STARK blob itself. Exploiting mathematical asymmetry—heavy generation, instant verification—WQC gains overwhelming scalability.
+
+#### 3.3.1 Why a Stranger's Result Can Be Trusted
+
+Anyone may run a Worker Node, so the protocol does not rest on any single check. It combines three:
+
+* **Proof**: Where a leaf proof binds the result itself, a false result does not verify, however many nodes claim it.
+* **Agreement**: Above the lowest security level, independent nodes compute the same task, and a result is accepted only when the required number of them match. The Orchestrator also recomputes selected tasks itself and compares. The lowest level, with a single node, is offered only where the result can be verified without agreement.
+* **Stake**: A node locks \$WQC to take a task. A node that returns a wrong result, or none in time, loses that stake and part of its balance. Everything confiscated is burned, so nobody profits from another's penalty.
+
+Proofs bind the results of circuits small enough for a full state vector today; larger ones rest on agreement and stake. Extending that coverage is ongoing work ([zk-STARK specification](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-STARK.md), §2.4).
 
 ### 3.4 Execution Model: Practical Quantum Algorithms and Deterministic Sampling
 
@@ -223,22 +232,13 @@ Furthermore, that the probability distribution was correctly derived from the qu
 
 ### 3.5 SNARK Wrap of $\pi_{\text{Root}}$ for On-Chain Validity
 
-Recursive aggregation solves *verification fan-out*: one root STARK attests the whole task. It does not by itself solve *on-chain gas*. A production $\pi_{\text{Root}}$ (RecAgg over Plonky3 / Circle PCS) is still far larger than what an L2 block can verify as a native STARK. WQC therefore inserts a **succinct wrap layer**:
+Recursive aggregation solves *verification fan-out*: one root STARK attests the whole task. It does not by itself solve *on-chain gas*. A production $\pi_{\text{Root}}$ is still far larger than what an L2 block can verify as a native STARK. WQC therefore inserts a **succinct wrap layer**:
 
 $$\pi_{\text{Root}} \;\longrightarrow\; \pi_{\text{snark}}$$
 
-An off-chain wrap prover (a Redis/CAS worker alongside the composer) produces a **Groth16 argument over BN254** whose public inputs bind the settled task; what they carry depends on the wrap (below). The L2 settlement contract runs only a pairing check on $\pi_{\text{snark}}$ and then pays, burns, and refunds atomically.
+An off-chain wrap prover produces $\pi_{\text{snark}}$, a **Groth16 argument over BN254** from one circuit that serves every task. Its public input is a digest that binds the task's sub-tasks, the nodes that proved them, their circuits, and their results, so a valid $\pi_{\text{snark}}$ shows that the root itself verifies. The L2 settlement contract checks only $\pi_{\text{snark}}$ and then pays, burns, and refunds atomically.
 
-Two wraps are distinguished:
-
-* **Thin wrap** — settle-aligned public inputs ($\mathrm{keccak256}(\pi_{\text{Root}})$, the economics receipt hash) and RecAgg header bindings. Suitable for private rehearsal and KPI locks; it does **not** claim bit-for-bit equivalence with off-chain `verify_root_proof` (host-only PCS payloads are not fully re-checked in-circuit).
-* **v2 wrap** — for roots built from state-vector leaves ([`zk-STARK.md`](../spec/zk-STARK.md) §8.5). Further recursion layers bring the root to one fixed shape (a root that does not reach it cannot be wrapped), and one Groth16 circuit, the same for every task, re-runs the verifier circuit of the last layer. Its only public input is a **wrap digest** that binds the task's sub-tasks, the nodes that proved them, their circuits, and their results. A valid $\pi_{\text{snark}}$ therefore shows that the root itself verifies, and mainnet can treat it as root validity.
-
-The v2 wrap does not prove the economics: the root hash, the receipt hash, and the payouts are claims the relayer commits at settle. Nodes check them against the published evidence during a challenge window before finalize ([`zk-SNARK.md`](../spec/zk-SNARK.md) §11.6).
-
-> **Implementation status.** The v2 wrap has run end to end on devnet with test-only keys. An external audit and a key ceremony remain before mainnet. Tasks without a state-vector leaf have no v2 wrap and do not settle on-chain on this path.
-
-Phase 3 may still use **optimistic settlement** as a **rehearsal / fallback** (commit root/receipt hashes, challenge window, dispute via off-chain STARK verify) while the wrap track matures. **Mainnet validity finality** is defined by the SNARK-wrap path—the v2 wrap—not by thin wrap or optimistic commit alone. Normative cryptographic detail lives in the protocol specs (`zk-STARK` for $\pi_{\text{Root}}$; `zk-SNARK` for $\pi_{\text{snark}}$).
+The wrap proves the computation, not the bookkeeping. The payouts are claims committed at settlement, and nodes check them against published evidence during a challenge window before they become final. The statement, the circuit, and the settlement rules are in the [zk-SNARK specification](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-SNARK.md), §11.
 
 ```mermaid
 graph LR
@@ -266,7 +266,7 @@ Currency and economic value in this protocol are strictly defined and managed by
 | --- | --- | --- | --- |
 | **WQC** | \$WQC | $10^{0}$ (1) | Base currency unit. |
 | **Shannon** | \$sWQC | $10^{-9}$ (one billionth) | **Base unit for quantum gas (Gas Price).** (Named for Claude Shannon, father of information theory) |
-| **Planck** | \$pWQC | $10^{-18}$ (one quintillionth) | **Absolute smallest unit in the protocol.** All code operates on **integers** in Planck units. (Named for the Planck constant, physics' minimum length) |
+| **Planck** | \$pWQC | $10^{-18}$ (one quintillionth) | **Absolute smallest unit in the protocol.** All code operates on **integers** in Planck units. (Named for Max Planck, whose natural units mark the smallest scales of physics) |
 
 ### 4.1 Supply Curve and Fair Launch Incentive Design
 
@@ -278,7 +278,7 @@ To secure initial contributors and sustained ecosystem development, total supply
 graph LR
     TS["<b>Total Supply</b><br><small>210,000,000 $WQC</small>"]
     MN["<b>D-PoUW Mining Pool</b><br><small>Useful Work Mining Rewards</small>"]
-    FD("<b>Foundation Allocation</b><br><small>Founder, Ecosystem & Reserve<br>※5-year staged linear lock-up</small>"):::creamBox
+    FD("<b>Foundation Allocation</b><br><small>Founder, Ecosystem & Reserve<br>5-year staged linear lock-up</small>"):::creamBox
 
     TS -->|85%| MN
     TS -->|15%| FD
@@ -289,49 +289,75 @@ graph LR
 
 #### 4.1.1 Foundation Allocation Liquidity Restrictions (Vesting Contract Specification)
 
-15% of total supply (31,500,000 \$WQC) is allocated to the **WQC Foundation** for sustained development funding and founder team incentives. To prevent sudden inflationary pressure on markets and align founder and community interests long-term, the following **linear vesting** is enforced by L2 smart contract:
+15% of total supply (31,500,000 \$WQC) is allocated to the **WQC Foundation**, to be established before mainnet, for sustained development funding and founder team incentives. To prevent sudden inflationary pressure on markets and align founder and community interests long-term, the following **linear vesting** is enforced by L2 smart contract:
 
 * **Cliff**: For 12 months from network launch (Genesis), not a single Planck of foundation allocation may be withdrawn (fully locked).
 * **Linear Release**: After cliff, liquidity unlocks evenly in Planck units over the remaining 48 months (5 years total), second-by-second (timestamp-dependent).
 
 #### 4.1.2 Founder Mining (The Early Adopter Advantage)
 
-In the earliest period after Genesis when participation is lowest, it is fully legitimate on-protocol for the founding team to deploy compute resources (GPU/VRAM) and run D-PoUW—and it represents the greatest opportunity for **real yield**. Like Bitcoin, game-theoretic incentives ensure nodes that take early risk and support the network at peak efficiency earn the most \$WQC (Planck); founders can build wealth openly and fairly.
+In the earliest period after Genesis, when participation is lowest, the founding team may deploy compute resources (GPU/VRAM) and run D-PoUW under the same rules as everyone else, with no privileged access. As with Bitcoin, nodes that take early risk and support the network while it is small earn a larger share of its rewards.
+
+#### 4.1.3 Release of the Mining Pool
+
+Apart from the foundation's vesting, the D-PoUW Mining Pool is the only source of new \$WQC. Its release follows these principles:
+
+* **Only for work**: The pool is paid out solely as rewards for verified useful computation. It is never sold or granted at anyone's discretion.
+* **Declining schedule**: A smart contract releases it on a schedule that declines over time, so early participants earn more and issuance fades as fees grow.
+* **Starting the economy**: At Genesis no client holds \$WQC to pay with. The protocol therefore issues open tasks of its own, such as research circuits and benchmarks whose results are published, and pays for them from the pool. As the \$WQC that workers earn reaches clients, fee-paying tasks take over.
+* **No self-dealing**: Participants cannot create the tasks the pool pays for, so nobody can earn from it by submitting work to themselves.
+
+The release rate, the reward formula, how the open tasks are chosen, and how the first workers obtain their stake will be published before mainnet.
 
 ### 4.2 Quantum Gas Market Price Mechanism
 
 When clients request quantum circuit simulation, fees consumed are computed as **quantum gas**. Required gas for one task is:
 
-$$\text{Gas}_{\text{quantum}}(C, \pi) = \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{FLOPs}(C) + \gamma \cdot \text{ProvingTime}(\pi) + \delta \cdot \text{SampleCost}(C, \text{shots})$$
+$$\text{Gas}_{\text{quantum}}(C, \pi) = \alpha \cdot \text{VRAM}_{\text{peak}}(C) + \beta \cdot \text{GateCount}(C) + \gamma \cdot \text{TraceRows}(\pi) + \text{SampleCost} + \text{ObservableCost}$$
 
-Here $\text{SampleCost}$ is a cost term for measurement post-processing and histogram aggregation when `output_mode` is `sample_counts` or `expectation`. For `statevector_scalar` only tasks, $\delta = 0$.
+* $\text{VRAM}_{\text{peak}}$: Peak workspace of the computation, in MiB.
+* $\text{GateCount}$: Number of gates in the circuit.
+* $\text{TraceRows}$: Rows of the STARK execution trace, $\max(4, \text{GateCount} + 1)$.
+* $\text{SampleCost} = \lfloor \text{shots} / 1024 \rfloor$, for measurement sampling.
+* $\text{ObservableCost} = \lfloor \text{Pauli terms} / 64 \rfloor$, for expectation values.
 
-The transaction fee clients actually pay ($\text{Total Fee}$) multiplies this gas by dynamically varying gas unit price $\text{BaseFee}$ according to network congestion:
+The default coefficients are $\alpha = \beta = \gamma = 1$.
 
-$$\text{Total Fee (Planck)} = \text{Gas}_{\text{quantum}}(C, \pi) \times \text{BaseFee} \times 10^{9} \times \frac{\text{FRI queries}}{16}$$
+The transaction fee clients actually pay ($\text{Total Fee}$) multiplies this gas by dynamically varying gas unit price $\text{BaseFee}$ according to network congestion, and by the multiplier of the chosen security level:
 
-The FRI factor prices the task's outer query ladder relative to `normal` (16 queries): `low` 0.5×, `normal` 1×, `high` 2×, `ultra` 2.5×. Normative integers: [`economics.md`](../spec/economics.md) §2.
+$$\text{Total Fee (Planck)} = \text{Gas}_{\text{quantum}}(C, \pi) \times \text{BaseFee} \times 10^{9} \times M_{\text{level}}$$
+
+| Security level | $M_{\text{level}}$ | Nodes that must agree ($V$) |
+| --- | --- | --- |
+| `low` | 0.5 | 1 |
+| `normal` | 1 | 2 |
+| `high` | 2 | 2 |
+| `ultra` | 2.5 | 3 |
+
+The fee does not depend on $V$ separately: the nodes that agree share one reward (§4.3). Normative rules: [economics specification](https://github.com/world-qc/wqc-docs/blob/main/spec/economics.md), §2.
 
 **Units:** $\text{BaseFee}$ is quoted in **Shannon / gas** ($1\,\text{Shannon} = 10^{-9}\,\text{\$WQC} = 10^{9}\,\text{Planck}$). Multiplying by $10^{9}$ yields Planck integers—the only unit used in ledger and on-chain settlement. Example: $\text{Gas}=1$, $\text{BaseFee}=1$ Shannon/gas, `normal` ⇒ $\text{Total Fee}=10^{9}$ Planck $=1$ Shannon. This is the same $\text{Total Fee}$ introduced in §3.2; worker net receipt after burn is §4.3.
 
-When the global pending task queue exceeds a threshold, $\text{BaseFee}$ rises automatically to encourage node entry (supply increase). When demand falls, $\text{BaseFee}$ converges to a floor, offering clients low-cost computation. All multiplication and addition in orchestrator internals and on-chain use arbitrary-precision integers (Go `big.Int`, Rust `U256`, etc.)—**not a single Planck of rounding error**.
+When the global pending task queue exceeds a threshold, $\text{BaseFee}$ rises automatically to encourage node entry (supply increase). When demand falls, $\text{BaseFee}$ converges to a floor, offering clients low-cost computation. All multiplication and addition in orchestrator internals and on-chain use arbitrary-precision integers (Go `big.Int`, Rust `U256`, etc.)—**every Planck is accounted for**.
 
 ### 4.3 20% Automatic Burn (Deflationary Burn) and Economic Sustainability
 
 To provide permanent deflationary pressure (upward price pressure) on the WQC ecosystem, **20% of total fees ($\text{Total Fee}$) paid by clients is immediately sent to a burn address by smart contract at settlement and permanently destroyed (burned)**.
 
-Net worker budget $R_{\text{net}}$ (the ~80% of $\text{Total Fee}$ after burn; not the same symbol as client $\text{Total Fee}$ in §3.2) is enforced by integer arithmetic:
+The fee is split by integer arithmetic. The $V$ nodes whose results agree share 40% equally. Another 40% is paid once, to the one node that delivers the full proof data from which the task's final proof is built. The rest is burned:
 
-$$R_{\text{net}} = \lfloor \text{Total Fee} \times 80 \div 100 \rfloor$$
+$$R_{\text{compute}} = \left\lfloor \frac{\lfloor \text{Total Fee} \times 40 \div 100 \rfloor}{V} \right\rfloor \quad \text{(per node)}$$
 
-$$\text{Burn Amount} = \text{Total Fee} - R_{\text{net}}$$
+$$R_{\text{proof}} = \lfloor \text{Total Fee} \times 40 \div 100 \rfloor$$
 
-(Here $\lfloor \dots \rfloor$ denotes integer division truncating remainder. Sub-Planck remainder from truncation is added to Burn Amount automatically.)
+$$R_{\text{net}} = V \times R_{\text{compute}} + R_{\text{proof}}, \qquad \text{Burn Amount} = \text{Total Fee} - R_{\text{net}}$$
+
+(Here $\lfloor \dots \rfloor$ denotes integer division. The remainders it truncates are burned.) For example, a `normal` task with a $\text{Total Fee}$ of 100 pays 20 to each of two computing nodes and 40 to the node that delivers the proof data, and burns 20. A correct result that arrives after the agreement earns a small bonus taken from the burn, so slightly less than 20% is burned in that case.
 
 ```mermaid
 graph LR
     CP["<b>Client Payment</b><br><small>Total Fee</small>"]
-    WN["<b>Worker Node</b><br><small>Reward for labor</small>"]
+    WN["<b>Worker Nodes</b><br><small>Reward for labor</small>"]
     PB("<b>Permanent Burn</b><br><small>Deflationary pressure</small>"):::grayDashedBox
 
     CP -->|80%| WN
@@ -341,15 +367,19 @@ graph LR
 
 ```
 
-#### 4.3.1 Mathematical Consequences of Deflationary Economics
+#### 4.3.1 Consequences of Deflationary Economics
 
-With this 20% automatic burn, the higher WQC usage (compute demand), the faster circulating \$WQC supply decreases.
+The higher WQC usage (compute demand), the more \$WQC is burned. Circulating supply changes by what is released (§4.1) less what is burned:
 
-$$\frac{d(\text{Supply})}{dt} = -0.20 \times \sum_{i} \text{Total Fee}_i$$
+$$\frac{d(\text{Circulating Supply})}{dt} = \text{Release}(t) - \text{Burn}(t)$$
 
-In this absolute deflation model, even if total supply shrinks and per-\$WQC market value soars extremely, the protocol supports payments subdivided to 18 decimal places (Planck units), so **settlement gridlock (liquidity crisis) cannot occur in principle**.
+Here $\text{Burn}(t)$ is everything burned per unit of time: the $\text{Burn Amount}$ of each settled task, less the bonuses for late results, plus what slashing confiscates.
 
-In a future of soaring value, setting $\text{BaseFee}$ as low as `1 Planck` level lets clients always request quantum computation at fair, tiny costs aligned with real fiat rates, while all token holders (founders, miners, long-term investors) enjoy sustained asset appreciation—a mathematically guaranteed **flywheel**.
+While the release is large, circulating supply can grow. Once burning exceeds the declining release, it shrinks. What is burned is never reissued.
+
+A shrinking supply does not make payments impractical. Amounts are subdivided to 18 decimal places (Planck units), and $\text{BaseFee}$ can fall to as little as 1 Shannon per gas, so if the value of \$WQC rises, the price of computation can stay in line with real-world costs.
+
+The intended result is a **flywheel**: useful computation creates demand for \$WQC, usage burns it, and growing scarcity rewards those who supply compute and hold the token for the long term. This is the aim of the design, not a promise about price.
 
 ---
 
@@ -375,16 +405,17 @@ The following core modules have passed end-to-end (e2e) verification in the curr
 
 * **libp2p Swarm Communication**: P2P implementation of task announcement via Gossip protocol, bid stream, dispatch, and result return.
 * **Permissionless Bidding and Quorum**: Signed bidding, weighted lottery selection, node capability matching, slice-level majority vote (1e-6 amplitude grid agreement and counts exact match).
-* **Compact-register slicing**: Fixes only wires that no gate touches, each on its $|0\rangle$ branch, so every task runs as one compact-register leaf (width $N-C$ after fixing $C$ idle wires) within the bid pool's max-qubit capability. A scalar runs as one exact contraction tree or one MPS leaf. Tasks that do not fit fail. Multi-branch slicing (§3.1) is not implemented yet.
+* **Compact-register slicing**: Fixes only wires that no gate touches, each on its $|0\rangle$ branch, so every task runs as one compact-register leaf (width $N-C$ after fixing $C$ idle wires) within the bid pool's max-qubit capability. A scalar runs as one exact contraction tree or one MPS leaf. Tasks that do not fit fail. Splitting a task into several branches and summing them (§3.1) is not implemented yet.
 * **Leaf-to-root proof aggregation**: From leaf STARK verification to a single root-verification STARK via Aggregation STARK constructing a binary tree. Today the tree has one leaf per task.
 * **Polymorphic output modes and Born rule proof**: Sampling (`sample_counts`) and expectation (`expectation`) modes, dynamic circuits (mid-circuit measurement), deterministic resampling via seed binding, and `DistributionAir` implementation for probability distribution validity.
+* **SNARK wrap and on-chain settlement**: The full path from submission to L2 settlement (§3.5) has run on devnet with test-only keys, for tasks whose proofs bind their results (§3.3.1).
 
 #### 5.2.2 Public Testnet
 
 As the culmination of Phase 2, a **Public Testnet**—an open verification environment—will be released prior to mainnet launch. This testnet maintains Swarm logic equivalent to mainnet while prioritizing operational stability and efficient early debugging under the following specifications:
 
-* **Open-Source Repositories and Permissionless Participation**: All relevant source code will be made fully public. Anyone worldwide can download a Worker node client, contribute their local compute resources (GPU/VRAM), and participate in verification on a trial basis.
-* **Centralized Orchestrator Operation**: To guarantee task coordination and infrastructure stability, a single Orchestrator managed by the protocol foundation will operate during this phase.
+* **Open-Source Worker Software and Permissionless Participation**: Everything a participant runs (node, compute engine, proof engine, and miner) is open source. The coordination and settlement components (Orchestrator, proof aggregation, SNARK wrap, and contracts) will be published after the mainnet launch. Anyone worldwide can download a Worker node client, contribute their local compute resources (GPU/VRAM), and participate in verification on a trial basis.
+* **Centralized Orchestrator Operation**: To guarantee task coordination and infrastructure stability, a single Orchestrator operated by the WQC project will run during this phase.
 * **Redis-Based Test Economy and Faucet**: The economic zone and settlement log adopt the Redis-based high-speed off-chain architecture carried over from devnet. A **Faucet** web interface will provide anyone with free test \$WQC tokens, enabling stress-testing of fee rules, operator ledger, client escrow, and economics receipts under real traffic.
 * **No Physical QPU Proxy**: At this stage, no physical QPU connection will be made; verification focuses purely on classical distributed simulation.
 
@@ -392,9 +423,9 @@ As the culmination of Phase 2, a **Public Testnet**—an open verification envir
 
 Following sufficient operational track record and security audits on the Public Testnet, the protocol transitions to the production environment (Mainnet), achieving full societal implementation of the tokenomics.
 
-* **Atomic on-chain settlement**: End the provisional Redis-based operation of the testnet; deploy complete on-chain settlement on L2 smart contracts. After an economics receipt, one settlement action pays Workers, burns 20%, and refunds unused escrow. Genuine \$WQC with real value and the Foundation's 5-year linear lock-up (vesting) contract are activated on-chain.
-* **SNARK-wrap validity path (mainnet gate)**: A wrap prover reduces $\pi_{\text{Root}}$ to $\pi_{\text{snark}}$ (Groth16 / BN254). L2 `finalizeWithProof` verifies the wrap, then executes the same pay / burn / refund. Thin wrap is an intermediate statement for rehearsal and KPI locks; **the v2 wrap is the soundness gate for mainnet validity** (§3.5), after an external audit and a key ceremony.
-* **Optimistic path (rehearsal / fallback only)**: Commit root and receipt hashes with a challenge window and off-chain STARK dispute. Useful for private L2 rehearsal and as an operational fallback while the wrap gate matures—**not** a substitute for the SNARK-wrap mainnet soundness claim.
+* **Atomic on-chain settlement**: End the provisional Redis-based operation of the testnet; deploy complete on-chain settlement on L2 smart contracts. After an economics receipt, one settlement action pays Workers, burns 20%, and refunds unused escrow. The production \$WQC token and the Foundation's 5-year linear lock-up (vesting) contract are activated on-chain.
+* **SNARK-wrap validity path (mainnet gate)**: Mainnet settlement pays only against a valid $\pi_{\text{snark}}$ of the task's root (§3.5). An external audit and a key ceremony for the wrap circuit come first.
+* **Optimistic path (rehearsal / fallback only)**: Settlement by commitment, with a challenge window and off-chain STARK verification, serves for rehearsal and as an operational fallback. It is **not** a substitute for the SNARK-wrap path.
 * **Stable Operation Beyond 50 Qubits**: Optimize the Swarm power of globally distributed wideband nodes to stably accept and process universal quantum circuit simulations exceeding 50 qubits—beyond the limits of a single superclass supercomputer—as commercial and scientific tasks.
 
 ### 5.4 Post-Mainnet Evolution: Full Sovereignty and Hardware Integration
