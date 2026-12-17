@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.4.0
+  version: 0.4.1
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
@@ -1442,6 +1442,9 @@ components:
           format: int64
         per_slice_pwqc:
           type: string
+          description: |
+            The slice's `TotalFee`. It does not depend on how many nodes
+            must agree: they share its compute part.
 
     EconomyBurnResponse:
       type: object
