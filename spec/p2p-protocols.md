@@ -749,7 +749,10 @@ A task is a **v2 task** when all of these hold at submission:
   Above 16 qubits a leaf's `2^n` basis states weigh in a prover's memory as much
   as its gate rows do ([`zk-STARK.md`](zk-STARK.md) §6.4), so the leaf is
   budgeted as its effective rows `W_eff = W + 3 · (2^n − 2^16)` (`W` up to 16
-  qubits; `wqc_sv_effective_rows`, with `n` from `wqc_sv_leaf_qubits`): a node
+  qubits), plus, for a `sample_counts` leaf of `shots` s, its Born tables:
+  `⌊3 · 2^n / 2⌋ + ⌊3 · D(s) / 2⌋`, `D(s)` the draw table's rows padded to a
+  power of two ([`zk-STARK.md`](zk-STARK.md) §6.4;
+  `wqc_sv_sampling_effective_rows`, with `n` from `wqc_sv_leaf_qubits`). A node
   covers it when `sv_max_rows ≥ W_eff`, and the timeout below takes `W_eff` for
   `W`. A node refuses a dispatch whose `W_eff` is over its `sv_max_rows`, or
   whose leaf has over 16 qubits when it does not set bit 9. The dispatch carries
