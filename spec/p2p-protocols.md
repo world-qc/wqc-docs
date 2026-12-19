@@ -579,8 +579,9 @@ bit 10 (§3.2).
 only chooses the scalar slice width and the nodes that may receive a scalar sub-task; a node that overstates it is still bounded by
 the core memory check on `N · χ² · 32` bytes.
 
-`sv_max_rows` is the largest v2 leaf, in gate rows `W`, the node proves. The node
-sets it from its own memory and speed, so that the leaf fits and finishes within
+`sv_max_rows` is the largest v2 leaf the node proves, in effective rows `W_eff`
+(§6.1: its gate rows `W`, plus the basis states above 2^16 and a sampling leaf's
+Born tables). The node sets it from its own memory and speed, so that the leaf fits and finishes within
 the v2 timeout (§6.1). It is at most 2^22 (`wqc_sv_max_rows`, the protocol limit
 on `W`); a larger value selects nothing more. It is unsigned and omitted when 0.
 The reference node takes the smaller of two bounds, both from core
@@ -594,14 +595,14 @@ mid-circuit circuits (bit 6), and `sv_state_outputs: true` when it also proves
 `sv_segments: true` when it proves tails (bit 8), and `sv_max_qubits`, the most
 qubits a leaf of it may have (bit 9 when 20 or more):
 
-- Memory: `sv_base_bytes + sv_bytes_per_row · W` fits 80% of the node's RAM
+- Memory: `sv_base_bytes + sv_bytes_per_row · W_eff` fits 80% of the node's RAM
   budget.
-- Time: `1.5 · sv_seconds_per_row · W` fits both the v2 timeout
-  (`90 s + 50 µs · W`, at most 330 s) and the node's own compute timeout.
+- Time: `1.5 · sv_seconds_per_row · W_eff` fits both the v2 timeout
+  (`90 s + 50 µs · W_eff`, at most 330 s) and the node's own compute timeout.
 
 A node that overstates it runs out of memory or time and is slashed like any
 other failure. Because the field is unsigned, a node also refuses a dispatch
-whose `sv_leaf_rows` is over its own limit rather than trust the advertised
+whose `W_eff` is over its own limit rather than trust the advertised
 value.
 
 `operator_id` and `operator_sig` carry the economic identity separately from the node
