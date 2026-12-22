@@ -367,9 +367,7 @@ Update this section when re-running against your reference stack.
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-09-21 |
-| `TIER=fast` | 12/12 `completed` + manifest assertions (incl. mid-circuit IF) |
-| `TIER=all` | 13/13 incl. slow `multislice_28q_zz` |
-| Signoff | [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md) — drills PASS (logs `/tmp/wqc-signoff-20260921-153528`) |
-| Core image | `sha256:0df2d6f9ac09fd9e3209b7abd08ee75fb923f4c9795a3899a35fabfd746afb1b` |
-| Composer | `wqc-composer-01` healthy (`9101`) — required for root seal |
+| Date | 2026-12-22 (shared testnet) and 2026-12-15 (devnet signoff) |
+| Shared testnet | `TIER=all` 13/13 `completed` + manifest assertions, with `CLIENT_CREDIT_PWQC=skip` and the stack's own client, 3 workers, 2026-12-22 09:22–09:29 UTC. Code: wqc-orchestrator `8189957`, wqc-composer `35fd97a`, wqc-node `0f3ef60`, wqc-core `6c44c29` (each `main`). The ledger checks before and after found no unexplained difference and no slash |
+| Devnet signoff | [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md): `TIER=fast` 12/12, `TIER=all` 13/13, drills PASS |
+| Composer | required for root seal on both |
