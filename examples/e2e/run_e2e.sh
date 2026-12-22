@@ -26,26 +26,38 @@ if command -v docker >/dev/null 2>&1; then
     | tee "$LOG_DIR/core_image.txt" || true
 fi
 
-echo "==> client credit via Redis ($CLIENT_ID)"
+# CLIENT_CREDIT_PWQC=skip leaves the balance as it is and only reads it: use it on
+# a stack whose ledger must stay whole (a shared testnet), and fund the client there
+# by that stack's own means; Redis need not be reachable then. Any other value
+# overwrites the balance.
 REDIS_CONTAINER="${REDIS_CONTAINER:-wqc-redis}"
 AMOUNT_PWQC="${CLIENT_CREDIT_PWQC:-100000000000000000000}"
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -qx "$REDIS_CONTAINER"; then
-  docker exec "$REDIS_CONTAINER" redis-cli SET "economy:client:${CLIENT_ID}:balance" "$AMOUNT_PWQC" >/dev/null
-  bal="$(docker exec "$REDIS_CONTAINER" redis-cli GET "economy:client:${CLIENT_ID}:balance")"
-  echo "{\"client_id\":\"$CLIENT_ID\",\"balance_pwqc\":\"$bal\"}"
+  redis_cmd() { docker exec "$REDIS_CONTAINER" redis-cli "$@"; }
+elif [[ "$AMOUNT_PWQC" == skip ]] && ! command -v redis-cli >/dev/null 2>&1; then
+  redis_cmd() { return 1; }
 else
   need redis-cli
-  REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
-  REDIS_PORT="${REDIS_PORT:-6379}"
   if [[ -n "${REDIS_URL:-}" ]]; then
-    redis-cli -u "$REDIS_URL" SET "economy:client:${CLIENT_ID}:balance" "$AMOUNT_PWQC" >/dev/null
-    bal="$(redis-cli -u "$REDIS_URL" GET "economy:client:${CLIENT_ID}:balance")"
+    redis_cmd() { redis-cli -u "$REDIS_URL" "$@"; }
   else
-    redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" SET "economy:client:${CLIENT_ID}:balance" "$AMOUNT_PWQC" >/dev/null
-    bal="$(redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" GET "economy:client:${CLIENT_ID}:balance")"
+    redis_cmd() { redis-cli -h "${REDIS_HOST:-127.0.0.1}" -p "${REDIS_PORT:-6379}" "$@"; }
   fi
-  echo "{\"client_id\":\"$CLIENT_ID\",\"balance_pwqc\":\"$bal\"}"
 fi
+balance_key="economy:client:${CLIENT_ID}:balance"
+if [[ "$AMOUNT_PWQC" == skip ]]; then
+  echo "==> client credit left as it is ($CLIENT_ID, CLIENT_CREDIT_PWQC=skip)"
+else
+  echo "==> client credit via Redis ($CLIENT_ID)"
+  redis_cmd SET "$balance_key" "$AMOUNT_PWQC" >/dev/null
+fi
+if [[ "$AMOUNT_PWQC" == skip ]]; then
+  # The runner may not reach the stack's Redis at all; the balance is only shown.
+  bal="$(redis_cmd GET "$balance_key" 2>/dev/null)" || bal=unknown
+else
+  bal="$(redis_cmd GET "$balance_key")"
+fi
+echo "{\"client_id\":\"$CLIENT_ID\",\"balance_pwqc\":\"$bal\"}"
 
 pass=0
 fail=0
@@ -65,11 +77,14 @@ run_case() {
   local submit_log="$LOG_DIR/${name}_submit.json"
   local poll_log="$LOG_DIR/${name}_poll.jsonl"
   local manifest_log="$LOG_DIR/${name}_manifest.json"
+  local payload="$LOG_DIR/${name}_payload.json"
+  # The circuit files carry client-01; bill CLIENT_ID instead.
+  jq --arg c "$CLIENT_ID" '.client_id = $c' "$path" >"$payload"
 
   if ! curl -sf -X POST "$ORCH_URL/api/v1/submit" \
     -H 'Content-Type: application/json' \
     -H "Authorization: Bearer ${WQC_SUBMIT_TOKEN:-e2e-submit-token}" \
-    -d @"$path" | tee "$submit_log" | jq -e '.task_id' >/dev/null; then
+    -d @"$payload" | tee "$submit_log" | jq -e '.task_id' >/dev/null; then
     echo "FAIL [$name] submit HTTP error"
     fail=$((fail + 1))
     return 1

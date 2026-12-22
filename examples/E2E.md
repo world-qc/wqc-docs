@@ -272,9 +272,13 @@ Environment overrides:
 | `TIER` | `fast` | `fast`, `all`, or a single tier name from manifest |
 | `POLL_SECS` | `3` | Poll interval |
 | `LOG_DIR` | `/tmp/wqc-e2e-<timestamp>` | Per-case artifacts |
-| `CLIENT_CREDIT_PWQC` | `100000000000000000000` | Pre-run balance SET |
+| `CLIENT_CREDIT_PWQC` | `100000000000000000000` | Pre-run balance SET; `skip` leaves the balance as it is (see below) |
 | `REDIS_CONTAINER` | `wqc-redis` | Docker Redis for credit |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_URL` | `127.0.0.1:6379` | Direct redis-cli path |
+
+**On a shared stack** (a testnet, or any stack whose ledger must stay whole), set `CLIENT_CREDIT_PWQC=skip`. By default the runner overwrites the client's balance, which creates money the ledger cannot account for. With `skip` it only reads the balance, and goes on if it cannot reach Redis. Fund the client by that stack's own means first (a faucet, or the operator's top-up), and pass that stack's `ORCH_URL`, `CLIENT_ID` and `WQC_SUBMIT_TOKEN`. The 13 cases use `security_level` `low` and `normal`, so 3 nodes are enough. The two 28-qubit cases need workers with enough memory for them.
+
+The runner bills `CLIENT_ID` on every submit, in place of the `client-01` in the circuit files. Its offline test is `examples/e2e/tests/runner_test.sh` (no stack needed).
 
 Logs per case: `$LOG_DIR/<case>_submit.json`, `_poll.jsonl`, `_manifest.json`, `_orch.log` (on failure), plus `$LOG_DIR/core_image.txt` when Docker is available.
 
@@ -363,9 +367,7 @@ Update this section when re-running against your reference stack.
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-09-21 |
-| `TIER=fast` | 12/12 `completed` + manifest assertions (incl. mid-circuit IF) |
-| `TIER=all` | 13/13 incl. slow `multislice_28q_zz` |
-| Signoff | [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md) — drills PASS (logs `/tmp/wqc-signoff-20260921-153528`) |
-| Core image | `sha256:0df2d6f9ac09fd9e3209b7abd08ee75fb923f4c9795a3899a35fabfd746afb1b` |
-| Composer | `wqc-composer-01` healthy (`9101`) — required for root seal |
+| Date | 2026-12-22 (shared testnet) and 2026-12-15 (devnet signoff) |
+| Shared testnet | `TIER=all` 13/13 `completed` + manifest assertions, with `CLIENT_CREDIT_PWQC=skip` and the stack's own client, 3 workers, 2026-12-22 09:22–09:29 UTC. Code: wqc-orchestrator `8189957`, wqc-composer `35fd97a`, wqc-node `0f3ef60`, wqc-core `6c44c29` (each `main`). The ledger checks before and after found no unexplained difference and no slash |
+| Devnet signoff | [`e2e/signoff/RESULT.md`](e2e/signoff/RESULT.md): `TIER=fast` 12/12, `TIER=all` 13/13, drills PASS |
+| Composer | required for root seal on both |
