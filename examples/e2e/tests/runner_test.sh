@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Offline test of run_e2e.sh's client credit step. Fakes curl, redis-cli and
-# docker on PATH, runs no case (TIER matches none) and checks which Redis
-# commands the runner sent.
+# Offline test of run_e2e.sh: the client credit step and the billed client.
+# Fakes curl, redis-cli and docker on PATH, and checks which Redis commands
+# the runner sent and which client_id each submit carried.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER="$HERE/../run_e2e.sh"
@@ -10,6 +10,21 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/curl" <<'SH'
 #!/usr/bin/env bash
+# A submit records the payload's client_id and returns a task; a task poll
+# answers "failed" so each case ends at once. Anything else succeeds silently.
+data=""; url=""
+while (($#)); do
+  case "$1" in
+    -d) data="$2"; shift 2 ;;
+    -H|-X) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+case "$url" in
+  */api/v1/submit) jq -r '.client_id' "${data#@}" >>"$SUBMIT_CLIENTS"; echo '{"task_id":"t1"}' ;;
+  */api/v1/task/*) echo '{"status":"failed"}' ;;
+esac
 exit 0
 SH
 cat >"$WORK/bin/redis-cli" <<'SH'
@@ -32,7 +47,8 @@ chmod +x "$WORK/bin/"*
 fail=0
 run() {
   : >"$WORK/calls"
-  env PATH="$WORK/bin:$PATH" REDIS_CALLS="$WORK/calls" TIER=no-such-tier \
+  : >"$WORK/clients"
+  env PATH="$WORK/bin:$PATH" REDIS_CALLS="$WORK/calls" SUBMIT_CLIENTS="$WORK/clients" TIER=no-such-tier \
     LOG_DIR="$WORK/logs" "$@" bash "$RUNNER" >"$WORK/out" 2>&1 || true
 }
 check() {
@@ -57,5 +73,9 @@ check "skip without a reachable Redis says so" 'grep -q "\"balance_pwqc\":\"unkn
 
 run CLIENT_CREDIT_PWQC=7 FAKE_REDIS_DOWN=1
 check "a set amount with Redis down stops the run" '! grep -q "summary:" "$WORK/out"'
+
+run CLIENT_CREDIT_PWQC=skip CLIENT_ID=alice TIER=fast POLL_SECS=0
+check "every case was submitted" '[[ $(wc -l <"$WORK/clients") -eq 12 ]]'
+check "submits bill CLIENT_ID" '[[ -z $(grep -vx alice "$WORK/clients") ]]'
 
 exit "$fail"

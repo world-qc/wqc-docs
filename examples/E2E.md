@@ -278,7 +278,7 @@ Environment overrides:
 
 **On a shared stack** (a testnet, or any stack whose ledger must stay whole), set `CLIENT_CREDIT_PWQC=skip`. By default the runner overwrites the client's balance, which creates money the ledger cannot account for. With `skip` it only reads the balance, and goes on if it cannot reach Redis. Fund the client by that stack's own means first (a faucet, or the operator's top-up), and pass that stack's `ORCH_URL`, `CLIENT_ID` and `WQC_SUBMIT_TOKEN`. The 13 cases use `security_level` `low` and `normal`, so 3 nodes are enough. The two 28-qubit cases need workers with enough memory for them.
 
-The offline test of the credit step is `examples/e2e/tests/credit_skip_test.sh` (no stack needed).
+The runner bills `CLIENT_ID` on every submit, in place of the `client-01` in the circuit files. Its offline test is `examples/e2e/tests/runner_test.sh` (no stack needed).
 
 Logs per case: `$LOG_DIR/<case>_submit.json`, `_poll.jsonl`, `_manifest.json`, `_orch.log` (on failure), plus `$LOG_DIR/core_image.txt` when Docker is available.
 

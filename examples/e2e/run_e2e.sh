@@ -77,11 +77,14 @@ run_case() {
   local submit_log="$LOG_DIR/${name}_submit.json"
   local poll_log="$LOG_DIR/${name}_poll.jsonl"
   local manifest_log="$LOG_DIR/${name}_manifest.json"
+  local payload="$LOG_DIR/${name}_payload.json"
+  # The circuit files carry client-01; bill CLIENT_ID instead.
+  jq --arg c "$CLIENT_ID" '.client_id = $c' "$path" >"$payload"
 
   if ! curl -sf -X POST "$ORCH_URL/api/v1/submit" \
     -H 'Content-Type: application/json' \
     -H "Authorization: Bearer ${WQC_SUBMIT_TOKEN:-e2e-submit-token}" \
-    -d @"$path" | tee "$submit_log" | jq -e '.task_id' >/dev/null; then
+    -d @"$payload" | tee "$submit_log" | jq -e '.task_id' >/dev/null; then
     echo "FAIL [$name] submit HTTP error"
     fail=$((fail + 1))
     return 1
