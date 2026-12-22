@@ -272,9 +272,13 @@ Environment overrides:
 | `TIER` | `fast` | `fast`, `all`, or a single tier name from manifest |
 | `POLL_SECS` | `3` | Poll interval |
 | `LOG_DIR` | `/tmp/wqc-e2e-<timestamp>` | Per-case artifacts |
-| `CLIENT_CREDIT_PWQC` | `100000000000000000000` | Pre-run balance SET |
+| `CLIENT_CREDIT_PWQC` | `100000000000000000000` | Pre-run balance SET; `skip` leaves the balance as it is (see below) |
 | `REDIS_CONTAINER` | `wqc-redis` | Docker Redis for credit |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_URL` | `127.0.0.1:6379` | Direct redis-cli path |
+
+**On a shared stack** (a testnet, or any stack whose ledger must stay whole), set `CLIENT_CREDIT_PWQC=skip`. By default the runner overwrites the client's balance, which creates money the ledger cannot account for. With `skip` it only reads the balance, and goes on if it cannot reach Redis. Fund the client by that stack's own means first (a faucet, or the operator's top-up), and pass that stack's `ORCH_URL`, `CLIENT_ID` and `WQC_SUBMIT_TOKEN`. The 13 cases use `security_level` `low` and `normal`, so 3 nodes are enough. The two 28-qubit cases need workers with enough memory for them.
+
+The offline test of the credit step is `examples/e2e/tests/credit_skip_test.sh` (no stack needed).
 
 Logs per case: `$LOG_DIR/<case>_submit.json`, `_poll.jsonl`, `_manifest.json`, `_orch.log` (on failure), plus `$LOG_DIR/core_image.txt` when Docker is available.
 
