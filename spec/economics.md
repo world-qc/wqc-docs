@@ -372,7 +372,7 @@ Phase 3 has a single orchestrator (§5.2). The contract checks the release limit
 - that an open task's deadline passed or its result was off the reference, behind each bond forfeit (the bond contract bounds the amount and refuses a repeat);
 - stake reservations, which stay in the orchestrator's ledger.
 
-Each is published: the epoch parameters and the refusal record's hash on chain, the BaseFee record and receipts off chain. Anyone can recompute them, and a wrong figure is visible, but it is not refused on chain. A relayer that claims too high a BaseFee spends the budget sooner and pays more per task. It cannot exceed `FEE_CAP`, nor the lock limits of §6.2 (`releasable`, the day cap and `B_e`).
+Each is published: the epoch parameters and the refusal record's hash on chain, the BaseFee record and receipts off chain. Anyone can recompute them, and a wrong figure is visible, but it is not refused on chain. A relayer that claims too high a BaseFee spends the budget sooner and pays more per task. The BaseFee it claims counts at most `FEE_CAP` in `p_pay`, and it cannot exceed the lock limits of §6.2 (`releasable`, the day cap and `B_e`).
 
 ### 6.9 Parameters
 
@@ -403,7 +403,7 @@ Each is published: the epoch parameters and the refusal record's hash on chain, 
 | `escrowTimeout` / `finalizeGrace` | — | open; now hard deadlines (§6.5): `escrowTimeout` covers the task window plus building the receipt and including `settle`; `finalizeGrace` covers generating the SNARK wrap and including `finalizeWithProof`. Too short, and a correct result is refunded |
 | `resolveTimeout` | — | open; covers the resolver's re-verification and its transaction. After it, a challenge can no longer be resolved, and the task can only be reverted by reclaim, even if the challenge was wrong; so it assumes the resolver is available |
 
-`N`, `W`, `T_boot`, `T_boot_max` and the detection time all count epochs. If the epoch length changes, they are set again together, except that `T_boot_max`'s end time, fixed at deployment (§6.7), does not move, along with the miss-rate calculation behind `θ`. The day cap and `lockedOn` stay per calendar day. With epochs shorter than a day, several epochs share one day's cap, and each `B_e` is bounded by what is left of it (§6.3).
+`N`, `W`, `T_boot` and `T_boot_max` all count epochs. If the epoch length changes, they are set again together with the miss-rate calculation behind `θ`, except that `T_boot_max`'s end time, fixed at deployment (§6.7), does not move. The day cap and `lockedOn` stay per calendar day. With epochs shorter than a day, several epochs share one day's cap, and each `B_e` is bounded by what is left of it (§6.3).
 
 **Implementation status.** None of §6 is implemented. Testnet settles off chain with no Pool. Needed before §6 can run:
 - **Token and supply:**
