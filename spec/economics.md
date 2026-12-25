@@ -3,11 +3,11 @@
 - **Status:** Draft
 - **Tier:** A (canonical protocol spec)
 - **Audience:** Protocol designers, contract authors, and implementers who need the normative fee and settlement rules
-- **Related:** [`architecture.md`](architecture.md), [`architecture-current.md`](architecture-current.md), [`zk-SNARK.md`](zk-SNARK.md), [`../whitepaper/WHITEPAPER_0.5_en.md`](../whitepaper/WHITEPAPER_0.5_en.md)
+- **Related:** [`architecture.md`](architecture.md), [`architecture-current.md`](architecture-current.md), [`zk-SNARK.md`](zk-SNARK.md), [`../whitepaper/WHITEPAPER_0.6_en.md`](../whitepaper/WHITEPAPER_0.6_en.md)
 
 This document is the **normative** economics specification: units, gas, reward splits, escrow, economics receipts, and on-chain settlement. It does not define Redis keys, environment variables, or HTTP paths — those live in [`architecture-current.md`](architecture-current.md) §4.
 
-Supply curve, foundation allocation narrative, and vesting story remain in the whitepaper. A dedicated `/tokenomics` package (fair-launch ops, vesting contract surface) may still be added later; it must not contradict this file.
+The Mining Pool's release rate and reward rules are in §6. The foundation allocation narrative and vesting story remain in the whitepaper. A dedicated `/tokenomics` package (fair-launch ops, vesting contract surface) may still be added later; it must not contradict this file.
 
 ---
 
@@ -131,7 +131,7 @@ Testnet may **accrue** the fee, escrow, and ledger rules from §§2–4 off-chai
 
 ### 5.1 Economics receipt
 
-After finalize, an economics receipt commits to escrow locked / debited / refunded, burns, rewards, per-slice breakdown, and the **payees** (each rewarded operator once, with its total reward, ordered by `operator_id`), hashed (SHA3-256) separately from the compute manifest. The receipt is published with its `receipt_hash` field empty, and the hash is over exactly the published bytes, so a checker hashes the file as downloaded. With on-chain settlement each payee carries its payout binding on the settle chain as it is at finalize (address, nonce, the operator's public key and signature), and settlement pays exactly the payees at those addresses; a later change of address does not apply to the task. The reward of an operator without a binding at finalize is refunded to the client: that operator is not a payee, and the receipt lists it with its amount (`unbound_payees`) and the total (`unbound_refund_pwqc`, included in the refund). The hash is what settlement references.
+After finalize, an economics receipt commits to escrow locked / debited / refunded, burns, rewards, per-slice breakdown, and the **payees** (each rewarded operator once, with its total reward, ordered by `operator_id`), hashed (SHA3-256) separately from the compute manifest. The receipt is published with its `receipt_hash` field empty, and the hash is over exactly the published bytes, so a checker hashes the file as downloaded. With on-chain settlement each payee carries its payout binding on the settle chain as it is at finalize (address, nonce, the operator's public key and signature), and settlement pays exactly the payees at those addresses; a later change of address does not apply to the task. The reward of an operator without a binding at finalize is refunded to the client: that operator is not a payee, and the receipt lists it with its amount (`unbound_payees`) and the total (`unbound_refund_pwqc`, included in the refund). The hash is what settlement references. An open task's receipt also lists, per payee, the bond withheld, and its settlement carries the bond credits (§6.5).
 
 ### 5.2 On-chain settlement (decided)
 
@@ -143,13 +143,290 @@ Phase 3 keeps a **single orchestrator** for routing. Settlement moves on-chain a
 4. **Signed payout registration.** Operators bind an `0x` payout address with an Ed25519 signature before they can receive on-chain rewards. The orchestrator publishes each binding with the operator's public key and signature, so anyone can check that a settled payout address is the operator's own.
 5. **Relayer.** Phase 3 may use the orchestrator (or a designated relayer) to submit settle transactions. Permissionless settle using the same commitments is a compatible extension.
 
-Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the 40/40/20 intent above.
+Settlement has hard deadlines for `settle`, challenge resolution and finalize, for client tasks too: a correct result settled or finalized after them is not paid, and the escrow is returned (§6.5). Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the 40/40/20 intent above.
 
 Out of scope for on-chain settlement: DHT multi-orchestrator, replacing libp2p PeerID with an EVM address, or requiring testnet to issue `0x` balances before mainnet.
 
 ---
 
-## 6. Worked examples
+## 6. Mining Pool
+
+The Mining Pool holds 85% of the supply (178,500,000 WQC) and releases it only as payment for open tasks: tasks the protocol itself issues, whose results are published (whitepaper §4.1.3). This section defines the release rate, the price the Pool pays, how open tasks are chosen and scheduled, and how workers take open tasks before they hold any stake. All amounts are Planck integers (§1). Values marked *provisional* or *open* in §6.9 are to be set before mainnet, most of them from devnet measurements.
+
+### 6.1 Issuance
+
+The whole supply is issued at genesis: 178,500,000 WQC to the `MiningPool` contract and 31,500,000 WQC to the `FoundationVesting` contract. The token has no mint and no `burn()` after genesis, so `totalSupply()` stays 210,000,000 WQC and burned tokens can never be issued again. Burning is a transfer to the burn address only.
+
+Circulating supply is read from a separate view, not from the token:
+
+```
+circulating = 210M − balance(MiningPool) − balance(FoundationVesting)
+                   − balance(burnAddress) − balance(settlement) − balance(bond contract)
+```
+
+`balance(settlement)` is the escrow still locked in settlement, for client and open tasks alike. `balance(bond contract)` is the bonds (§6.7) held on chain.
+
+### 6.2 Release rate
+
+```
+releasable(t) = POOL × (1 − 2^(−t / 4 years))        (0 for t < 0; POOL = 178,500,000 WQC in Planck)
+dayCap(d)     = 2 × (releasable(start(d) + 1 day) − releasable(start(d)))
+committed     = paid + outstanding
+```
+
+- `releasable` is the exponential with a 4-year half-life: half the Pool by year 4, 75% by year 8. The contract evaluates it from a table published before deployment (monthly points, linear interpolation between them) and rounds down. Interpolation lies below the curve, so it never exceeds it.
+- `outstanding` is open-task escrow locked and not yet settled. `paid` is what settled open tasks paid out, net of refunds (§6.5).
+- Day d runs from `start(d) = GENESIS + d × 1 day` to the next day's start, not a rolling 24 hours. `lockedOn[d]` is the escrow locked by open tasks on day d.
+- A lock of `amount` in epoch e on day d is accepted only if `committed + amount ≤ releasable(now)`, `lockedOn[d] + amount ≤ dayCap(d)` and `lockedIn[e] + amount ≤ B_e` (§6.3), where `lockedIn[e]` is the escrow locked by open tasks in epoch e. `lockedIn[e]` and `lockedOn[d]` start at 0 and only grow. Refunds lower `committed` (§6.5) and so raise later budgets; they reopen neither `lockedIn[e]` nor `lockedOn[d]`.
+- The day cap limits catch-up: an amount not released on time is released at no more than one extra day's rate per day, and part of a late tail may never be released. The Pool does not stream tokens on a timer: every release pays for an open task.
+
+### 6.3 Price and count
+
+At the start of each epoch e (one day, *provisional*), the relayer (§6.5) posts `G_raw,e` (the verified capacity, in gas per epoch), `idle_e` and `BaseFee_start,e`, and the contract fixes:
+
+```
+B_e        = max(0, min(releasable(t_e) − committed, dayCap(day_e) − lockedOn[day_e]))   (budget, pWQC)
+G_ref,e    = max(G_raw,e, G_min)                                          (unweighted gas)
+P_e        = ⌊B_e × 10000 / (G_ref,e × 5000)⌋                            (posted price, pWQC / gas)
+```
+
+The contract computes `B_e`, `G_ref,e`, `P_e` and `count_e(f)` itself. `G_raw,e`, `idle_e` and `BaseFee_start,e` are the relayer's figures (§6.8). `G_min` is positive, so `G_ref,e` is never 0.
+
+- `G_ref` is the network's **verified** capacity: capacity that operators advertise and that the orchestrator has confirmed by spot benchmarks. Unconfirmed capacity is not counted, and false advertisement is penalized. `G_ref` is not completed gas and not idle capacity: completed gas would raise the price when miners withhold work or demand is low, and idle capacity would make the price diverge early. Open tasks are not counted in it. `G_min` sets the genesis price, before any capacity is verified. The verification rule (what is benchmarked, how often, over which period, and the penalty for false advertisement) is open (§6.9). Until it is fixed, neither `G_ref` nor the refusal rule (§6.6) can be implemented.
+- An open task's escrow is weighted by `5000 / 10000`, the `low` tier's `fri_bps` (§2), so 1 gas paid at `P_e` costs `P_e / 2`. Dividing by `G_ref × 5000 / 10000` makes a full epoch of `G_ref` at `P_e` cost at most `B_e`. The two floors leave the rest unspent: `P_e` loses less than `G_ref / 2` pWQC, and each task's `amount` less than 1 pWQC. The effective price `q_e = B_e / G_ref` (pWQC / gas; `P_e = ⌊2 q_e⌋`) is the figure to compare with a client's normal-tier `BaseFee × 10^9`.
+- If `P_e` is 0, every `count_e(f)` is 0 and `lockOpenTask` refuses every task of the epoch. That budget is not added to later days beyond the day cap.
+
+An open task is paid at
+
+```
+p_pay  = max(P_e, min(BaseFee_dispatch × 10^9, FEE_CAP))                (pWQC / gas)
+amount = ⌊gas_f × p_pay × 5000 / 10000⌋                                  (open-task escrow, pWQC)
+```
+
+- `gas_f` is the `Gas_quantum` (§2) of the task's family f, fixed in the family list (§6.4).
+- `BaseFee_dispatch` is the global BaseFee (sWQC / gas, §3) when the open task is dispatched. Below `FEE_CAP`, the Pool never pays less than a client would pay for the same task at `low`. Clients pay the market BaseFee as before: the Pool puts no floor under it.
+- `FEE_CAP` (pWQC / gas) is a contract value that bounds the BaseFee the relayer can claim. While the market is above `FEE_CAP` and `P_e` is below the market, the Pool pays less than the market, and open tasks are not taken. Governance updates `FEE_CAP`, with effect no earlier than one epoch after the change is announced, and raises it with the orchestrator's BaseFee ceiling.
+- An open task whose `amount` is 0, or whose 40/40/20 split leaves a share of 0, is not issued.
+- Open tasks are not counted in the queue that adjusts BaseFee (§3, step 3). Otherwise the Pool's own tasks would raise the BaseFee it then pays.
+
+**Count.** At the start of epoch e the contract computes, for each family f of the epoch's list:
+
+```
+p_est      = max(P_e, min(BaseFee_start,e × 10^9, FEE_CAP))              (BaseFee_start,e: sWQC / gas, posted)
+gas_max,e  = min(idle_e, ⌊B_e × 10000 / (p_est × 5000)⌋)                  (gas)
+count_e(f) = ⌊w_f × gas_max,e / (gas_f × Σ w)⌋
+```
+
+- `idle_e` is the orchestrator's estimate of the capacity that client tasks will leave idle in epoch e, from the client queue and the nodes. `w_f` is family f's weight in the family list.
+- If `P_e = 0`, every `count_e(f)` is 0 and the formula is not evaluated. Otherwise `p_est ≥ P_e > 0`.
+- `Σ w` is the sum of `w_f` over the epoch's family list. The list requires `gas_f > 0`, `w_f ≥ 0` and `Σ w > 0`.
+- The contract computes `count_e(f)` from the posted `idle_e` and `BaseFee_start,e`, which rest on the orchestrator (§6.8). `lockOpenTask` accepts only tasks of the current epoch with `index < count_e(f)`. Because BaseFee moves within the epoch, the count is only an upper bound. The lock checks of §6.2 are what bind.
+
+### 6.4 Open tasks
+
+- **Families.** Open tasks come from published families of research and benchmark circuits. A family fixes the circuit's shape (qubits, gate count, output mode, shots and observables), so every task of the family has the same `Gas_quantum`, `gas_f`. The family list gives, for each family, its id f (a `uint32` that is never reused), generator, `gas_f` and weight `w_f`. It is published in this repository. On chain, the `MiningPool` stores each family's `gas_f`, `w_f` and generator hash, and the hash of the whole list. Governance (the Foundation) changes the list. A new list is stored with the epoch at which it takes effect, at least one epoch after it is announced. Choosing a family chooses what is computed, never who is paid.
+- **Hashes.** `H` in this section is Keccak-256 over the ABI encoding (`abi.encode`) of its arguments: epochs as `uint64`, family ids and indices as `uint32`, addresses as `address`, and `r`, `X_e` and beacon values as `bytes32`. A beacon value is the round's 32-byte drand `randomness`.
+- **Seed.** `seed_e` is fixed before epoch e starts, from a public randomness beacon (drand) and commitments. Times are block timestamps.
+  - Commits and reveals are recorded in the `MiningPool`. From `start(e − 1)` until `t_commit,e = start(e) − Δ_seed − Δ_reveal`, any address may commit `H(e, address, r)` once for epoch e. From then until `t_reveal,e = start(e) − Δ_seed`, each committer may reveal `r` once, sent from the committing address itself (`msg.sender`), and the contract accepts it only if it matches that address's commit. A reveal is accepted only in a block whose timestamp is before `t_reveal,e`. The contract keeps `X_e`, the XOR of the accepted reveals (0 if there are none). A commit without a reveal is ignored.
+  - `round_e` is the first beacon round scheduled at or after `t_reveal,e + Δ_close`. Beacon rounds are scheduled at fixed times, so `round_e` follows from the epoch number.
+  - `seed_e = H(X_e, beacon(round_e))`. Once `round_e` is published, the relayer posts it and the contract fixes `seed_e`. Open tasks of epoch e are generated and dispatched only after that. If `seed_e` is not fixed when e starts, e's open tasks wait for it; `count_e` and the epoch's budget do not change.
+  - The windows satisfy `Δ_reveal > 0`, `Δ_close` longer than the chain's tolerance on block timestamps, `Δ_seed ≥ Δ_close + one beacon period + Δ_post` (so `round_e` is scheduled before e starts with `Δ_post` to spare; `Δ_post` covers the beacon's publication delay and the inclusion of the relayer's transaction, several blocks at least), and `Δ_seed + Δ_reveal < epoch` (so the commit window is not empty).
+  - A revealer cannot steer the seed: reveals close strictly before `round_e` is published, so its value is unknown to every revealer. Block hashes are not used.
+  - How the contract verifies `beacon(round_e)` (a signature check or an oracle) is open (§6.9). Until it is fixed, `seed_e` rests on the relayer.
+- **Task identity.** `taskId = H(e, f, index)` with `index < count_e(f)`. The circuit is generated from `(f, seed_e, index)` with family f's generator. Its circuit id cannot be computed on chain, so the relayer passes it to `lockOpenTask`, which stores it with the task and emits it. Anyone can regenerate the circuit and compare. The escrow depends only on `gas_f` and `p_pay`, so a wrong circuit id cannot change what the Pool pays (§6.8).
+- **Shape.** An open task is a single v2 leaf at `security_level = low` (`required_votes = 1`, [`zk-STARK.md`](zk-STARK.md) §5.1). Its result is bound by the leaf STARK: `sample_counts` by §6.4, and `statevector_scalar` or `expectation` by §6.6 of [`zk-STARK.md`](zk-STARK.md). It lies within the v2 leaf's size limits: `1 ≤ n ≤ 20`, `W ≤ 2^22`, `1 ≤ cbits ≤ 16`, and for `sample_counts`, `1 ≤ shots ≤ 2^16`.
+  - Tails (§6.7 of [`zk-STARK.md`](zk-STARK.md)) may run at `low`, but they are excluded: an open task must be one leaf that runs from |0…0⟩, so that its cost and its length (`T_p`) are fixed by its family.
+  - Contraction trees and large MPS tasks are excluded because their results are outside the proof ([`contraction-tree.md`](contraction-tree.md) §7).
+  - With one vote per task there is no second vote slot, so an operator cannot place a second identity in the same quorum and collect a second compute share.
+- **Length.** An open task's family is chosen so that it runs in at most `T_p` (§6.9), measured from dispatch to a delivered proof.
+- **Results.** Open-task results and receipts are published.
+- **No self-dealing.** The Pool pays only for its own open tasks. It never adds payment to a task a participant submitted.
+
+### 6.5 Escrow and settlement
+
+The Pool is an ordinary client of settlement (§5.2). Only the orchestrator's **relayer** may call `lockOpenTask`. Otherwise anyone could lock an epoch's tasks without dispatching them and stop the release.
+
+`lockOpenTask(e, f, index, circuitId, baseFee, operator_id)`, called at the first dispatch, with `baseFee` the BaseFee at dispatch (`BaseFee_dispatch`, sWQC / gas):
+- checks that e is the current epoch, `index < count_e(f)` and f is in the epoch's family list;
+- computes `taskId`, `gas_f`, `p_pay` and `amount` (§6.3);
+- refuses a task whose `amount` is 0, or whose 40/40/20 split (§2, `required_votes = 1`) leaves a share of 0;
+- checks the limits of §6.2;
+- records `lockedAmount[taskId] = amount` and `taskAmount[taskId] = amount` (kept after settlement, for forfeits, §6.7), `outstanding += amount`, `lockedOn[d] += amount` and `lockedIn[e] += amount`;
+- records the first assignee, `assigned[taskId][operator_id] = true`, and refuses an `operator_id` whose exit is recorded. Each later dispatch of the task to another operator calls `assign(taskId, operator_id)`, relayer only, which records it the same way and refuses an exited operator too;
+- locks `amount` in settlement as the task's escrow, with the Pool as the client, and records `lockedAt[taskId]`.
+
+Settlement pays the receipt's payees from that escrow with the same 40/40/20 split as any `low` task (§2), and refunds go back to the Pool.
+
+Settlement gives every task, client and open alike, hard deadlines. Each is strict (`<`), and after it the task can only be reverted:
+- `settle` is accepted only while `block.timestamp < lockedAt + escrowTimeout`; settlement records `lockedAt` at lock;
+- `challenge` only before the challenge deadline (`deadline = settle time + challengeWindow`), as now;
+- `resolveChallenge` only before the challenge time `+ resolveTimeout`. A rejected challenge sets `deadline` to the resolution time, as now;
+- `finalizeWithProof` only while `block.timestamp < deadline + finalizeGrace`.
+
+So a task locked at `lockedAt` is `Finalized`, if ever, before `lockedAt + T_life`, where `T_life = escrowTimeout + challengeWindow + resolveTimeout + finalizeGrace`. A correct result that arrives later is not paid, and its escrow is returned. The bond's exit (§6.7) rests on this bound.
+
+Escrow that never settles is returned to its client by settlement's reclaim path (also needed for client tasks):
+- an `EscrowLocked` task, `escrowTimeout` after its lock;
+- a `SettledCommitted` task not finalized `finalizeGrace` after its challenge deadline;
+- a `Challenged` task not resolved `resolveTimeout` after the challenge; the challenger's bond is returned.
+
+The path opens at `opensAt`: `lockedAt + escrowTimeout`, `deadline + finalizeGrace`, or the challenge time `+ resolveTimeout`, by state. It reverts the task (status `Reverted`, the whole escrow to the client). Only the client may reclaim: it decides when to recover its escrow, and the task cannot be paid after `opensAt` in any case. For open tasks the client is the `MiningPool`, and `MiningPool.reclaim(taskId)` calls the path. It requires `msg.sender == relayer` once the path is open, or anyone from `opensAt + reclaimDelay`, so that escrow is not stranded if the relayer stops.
+
+Once a task is `Finalized` or `Reverted`, anyone may call `onSettled(taskId)`:
+
+```
+a = lockedAmount[taskId]; require a > 0
+refund = settlement refund of taskId     (Finalized: the receipt's refund; Reverted, reclaims included: a)
+require refund ≤ a
+lockedAmount[taskId] = 0                 (a second call fails)
+outstanding −= a
+paid        += a − refund
+```
+
+Until `onSettled` is called, a returned amount stays in `outstanding`. The budget is then lower than it could be, never higher.
+
+The economics receipt (§5.1) of an open task also carries the epoch, family, index and circuit id, `P_e`, the relayer's `BaseFee_dispatch` and `p_pay`. Each payee carries its gross reward and the bond withheld from it (§6.7). With on-chain settlement, the task's settlement commitment covers two lists, both in `operator_id` order:
+- the **payouts**: each payee's net amount (gross − withheld) at its payout binding, as for any task. A payee whose net amount is 0 (withholding rounds up) has no payout entry and stays a payee in the receipt;
+- the **bond credits**: `(operator_id, payout address, withheld)` for each payee whose withheld amount is not 0, in strictly increasing `operator_id` order, so no operator appears twice.
+
+`settle` takes the bond credits with the payouts, checks `Σ payouts + Σ bond credits + burn + refund == escrow` and `keccak256(abi.encode(bondCredits)) == bondCreditsHash`, and stores the list with `bondCreditsHash` in the task's commitment, as it does the payouts and `payoutsHash`. Finalize transfers the payouts, transfers the bond credits' total to the bond contract, and calls the bond contract's `credit(taskId, operator_id, address, withheld)` for each bond credit. The bond contract's address is fixed at deployment and needs no payout binding, and it accepts `credit` only from settlement. At `settle`, settlement asks the bond contract to accept each bond credit, and the bond contract refuses one:
+- for an operator already forfeited for taskId;
+- for an operator whose exit was recorded before the task was locked. The order is by sequence, not by time. The `MiningPool` keeps a counter that starts at 0. `lockOpenTask` increments it and records the new value as `lockSeq[taskId]`. An exit reads the current value, without incrementing it, and the bond contract records it as `exitSeq[operator_id]`. The credit is refused when `lockSeq[taskId] > exitSeq[operator_id]`; equality means the lock came first. A lock and an exit in the same second are therefore still ordered.
+
+The accepted credits are then pending for the task, so a finalize never meets a refused credit. `credit` accepts each `(operator_id, taskId)` at most once, and only for a bond credit that `settle` accepted for that task. A forfeit is accepted only while the task is `EscrowLocked`, before `settle` (§6.7). A forfeit and a credit for the same operator and task therefore exclude each other, whichever comes first. Whenever the task reverts, by an upheld challenge or by a reclaim after a deadline, its pending credits are dropped and nothing can be forfeited for it any more; `credit` takes only pending credits, so a dropped one can never be credited. The per-operator amounts are therefore bound by the settlement commitment and its challenge window, not by the relayer. A client task has no bond credits.
+
+An operator without a payout binding at finalize is not a payee (§5.1). Its whole gross reward is refunded to the Pool and listed in `unbound_payees` at the gross amount. Nothing is withheld from it, and the task is not a completed open task for it (§6.7).
+
+### 6.6 Scheduling and the refusal rule
+
+While the Pool's price is above the market, an operator gains by declining client tasks and waiting for open tasks. Unchecked, that waiting spreads to everyone and clients are not served. The **refusal rule** has three parts: the queue gate, refusal, and the penalty. After bootstrap all three apply. During bootstrap only the queue gate applies (§6.7).
+
+**Order.** Client tasks come first. A running open task is not preempted. A client task assigned to a node that is running an open task starts when that open task finishes, before any further open task. A client therefore waits at most `T_p` behind one open task.
+
+**Queue gate.** The client queue is the client sub-tasks announced and not yet dispatched; open tasks are not in it. An open task is not dispatched to an operator while the client queue holds a sub-task that the operator has the capability, stake and idle capacity to take.
+
+**Idle capacity** is the operator's verified capacity (§6.3) minus its client-task load. Open-task load does not make an operator busy.
+
+**Refusal.** Each client sub-task's bid window is an *opportunity* for every operator that, as the orchestrator records it, had the capability, stake and idle capacity for it. The operator *refuses* the opportunity when it places no valid bid in the window. A bid also counts as a refusal when it reports less capacity or more load than the orchestrator's record, so that the bid is not selected. Bids carry no price ([`p2p-protocols.md`](p2p-protocols.md) §5), so a bid cannot lose on price.
+
+**Penalty.** At the end of each epoch, an operator is penalized if, over the last `W` epochs, it had at least `k_min` opportunities and refused at least `θ` of them (`refusals × 10000 ≥ θ_bps × opportunities`). The penalty runs for the next `N` epochs. A new detection during a penalty restarts it from that epoch, without adding the two.
+- A penalized operator receives no open tasks.
+- While only penalized operators remain, no open tasks are dispatched.
+- After bootstrap, a new operator starts penalized for `N` epochs, so renaming an operator does not clear a penalty. An operator is exempt only if, at the epoch start that records the end of bootstrap, it had no recorded exit and at least `S_min` of stake (reservations included). An operator that met this at an earlier epoch start only is not exempt, so one `S_min` cannot be moved from name to name to exempt many. Registering or bidding with stake 0 does not exempt an operator. A spare name holding `S_min` at that epoch start is exempt, at the cost of that stake; that cost is accepted. The orchestrator publishes the exempt operators with the epoch record that ends bootstrap.
+
+Allocation is never proportional to completed client work: an operator could submit client tasks to itself and earn a larger open-task share.
+
+At the end of each epoch, the orchestrator publishes, for every operator, the opportunities, refusals and penalties it recorded, and posts the record's hash on chain with the next epoch's parameters. Anyone can then recompute the penalties from the record.
+
+### 6.7 Stake and bootstrap
+
+At genesis nobody holds WQC to stake.
+
+- **Required stake.** Each task carries `required_stake` (pWQC, per assignment). A bid passes the stake check only if its `stake_amount` is at least the task's `required_stake` and at most the operator's free stake, and dispatch checks the same again. Free stake is the operator's stake less what is reserved for assignments in flight. The reservation is the bid's `stake_amount` (§4), for open tasks as for client tasks. A client task requires `S_min`, a deployment parameter (positive), at every tier. A task whose `required_stake` is 0 skips the stake-amount check and the free-stake check, at bid and at dispatch: a bid passes whatever `stake_amount` it names, and its dispatch reserves 0. The operator signature check of the bid still applies. A bid that passes it counts as passing the stake check for §4, so the peer is bound to the bid's operator and the assignment records that operator. During bootstrap, open tasks require 0, so an operator with no stake bids with its node's configured `stake_amount`, unchanged. A bid below the task's `required_stake` is not valid (§6.6). That floor is `S_min` for client tasks and, after bootstrap, for open tasks; during bootstrap it is 0 for open tasks. `S_min` is published, and an operator configures its node to bid at least `S_min`.
+- **Completed.** An open task is *completed* for an operator when it is `Finalized` and the operator is one of its payees (so it held a payout binding at finalize, §6.5). On chain, a completed open task is exactly a `credit` call for that operator: no share is 0 (§6.3), so every payee's withheld amount is at least 1 pWQC. Forfeits apply only to tasks that the operator is not a payee of, so a completed task forfeits nothing. Bond release and `cap_op` count completed open tasks in this sense, and nothing else. The unbonded cap looks only at whether the bond is 0.
+- **Bond.**
+  - From each payee's gross reward on an open task (its compute and proof shares together), `withheld = ⌈gross × bond_share_bps / 10000⌉` is withheld as a bond. Rounding up makes every completed open task add at least 1 pWQC.
+  - Each withheld amount is a *credit*: `(k, address, remaining)`, where k is the operator's count of completed open tasks including this one, address is the payout address of the task's binding, and remaining starts at the withheld amount. The operator's bond is the sum of its credits' `remaining`.
+  - A credit is released, its `remaining` to its address, once the operator's completed count reaches `k + bond_tasks`. Release goes to the credit's own address, not to a later binding, for the reason of §5.1: a later change of address does not apply to the task. Release requires further completed open tasks. An operator that stops leaves its bond in place until it exits (below).
+  - An operator is *bonded* while its bond is not 0. Its first completed open task makes it bonded. A forfeit that empties the bond makes it unbonded again.
+  - The bond is not stake. It is not counted as free stake for any task and is never reserved, so it does not count toward `S_min`.
+  - **Forfeit.** An open task assigned to the operator forfeits `min(bond, taskAmount[taskId])` of its bond in two cases: its dispatch deadline (`deadline_secs`, [`p2p-protocols.md`](p2p-protocols.md) §6) passes with no valid result, or its result is off the reference. Both are decided before the economics receipt, so the operator is not a payee of that task, and the task is never completed for it. The amount is taken from the credits oldest first. A credit may be consumed in part: its `remaining` falls, and its k and release point do not change. A shortfall is not carried as a debt. Each task forfeits at most once per operator, only an operator recorded as its assignee (§6.5), and only while the task is `EscrowLocked` and before its `lockedAt + escrowTimeout`. Everything forfeited is burned. After a forfeit the bond is what is left of the most recent credits.
+  - For an open task, the forfeit replaces §2.1's balance slash. A result off the reference also gets the node banned and its stake reservation forfeited, as in §2.1; the reservation is the bid's `stake_amount`, 0 during bootstrap. A missed deadline forfeits bond only, and its reservation is returned, as for a client task that expires.
+  - **Exit.** Exit is permanent for an `operator_id`.
+    - The operator signs an exit request with its Ed25519 operator key, over a domain tag, `chainId`, the bond contract's address and its `operator_id`. Anyone may submit it with the public key. The bond contract checks `operator_id = sha256(pubkey)` and the signature, and records the time. Exit happens once per `operator_id`, so a replay changes nothing. Neither the relayer nor anyone else can exit an operator without its key, or stop it from exiting.
+    - From then the operator receives no open tasks: `lockOpenTask` and `assign` refuse it, and `settle` refuses its bond credit for any task locked after its exit (§6.5). Its client tasks, its stake and the refusal record are unchanged; a penalty withholds only open tasks, which it no longer receives. Exit does not return stake; that is the staking path's withdrawal.
+    - Tasks still in flight finish as usual: a finalized one adds a credit and counts as completed, and a forfeit still applies.
+    - From the recorded time plus `bond_exit`, anyone may call the bond contract's withdrawal, which releases every credit's `remaining` to its address. `bond_exit ≥ T_life` (§6.5). Every task that can still credit the operator was locked before the exit (by `lockSeq`), so it is finalized before `lockedAt + T_life`, and a forfeit comes before `lockedAt + escrowTimeout`. No forfeit or credit can then arrive after withdrawal.
+    - After withdrawal the contract refuses `credit` and `forfeit` for that `operator_id`, and the orchestrator never dispatches an open task to it. To mine open tasks again the operator uses a new key, hence a new `operator_id`, a new payout binding and new stake. It is a new operator: `cap_op0`, no bond and, after bootstrap, a starting penalty (§6.6). The old `operator_id`'s stake stays with it.
+  - **Where bonds are held.** With on-chain settlement, the bond contract holds them (§6.5). It keeps, per operator, the credits in order and the completed count, which `credit` advances by one. It releases by that count, to anyone's call. The relayer calls `forfeit(taskId, operator_id)`. The contract keeps `credited[operator_id][taskId]` and `forfeited[operator_id][taskId]` permanently, whatever later forfeits consume. It refuses a forfeit unless the task is `EscrowLocked` in settlement, the `MiningPool` records the operator as its assignee, and `block.timestamp < lockedAt[taskId] + escrowTimeout`; and it refuses a forfeit for a credited or pending task. It caps the amount at `min(bond, taskAmount[taskId])` (read from the `MiningPool`), takes it oldest first, refuses a second forfeit for the same task and operator, and transfers it to the burn address. It also records exits and runs withdrawal. With off-chain settlement (testnet), the orchestrator's ledger applies the same rules, and the bond is a part of the operator's ledger balance that cannot be spent.
+- **Staking path.** Stake on mainnet, for client and open tasks alike, needs a way in from an address: a deposit that the orchestrator's stake ledger credits to an `operator_id`, and a withdrawal. This section does not define it. Its design (a staking contract or a deposit to the orchestrator, the withdrawal delay, and how reservations and forfeits reach it) is open (§6.9), and it is needed before client tasks require stake on mainnet. The Pool needs it to run after bootstrap: open tasks then require `S_min`, and an operator can reach it only by staking its net rewards and released bonds. Without the staking path, the Pool stops when bootstrap ends. Its design must also keep stake borrowed only for the epoch start that ends bootstrap from exempting names (§6.6), for example by a withdrawal delay or by counting stake from some time after deposit.
+- **Caps.**
+  - Each operator may take at most `cap_op` open tasks per epoch. `cap_op` starts at `cap_op0`. Each time the operator's completed open tasks since its last increase reach `cap_op`, `cap_op` doubles, up to `cap_op_max`.
+  - Across the network, at most `max(1, ⌊cap_unbonded_bps × Σ_f count_e(f) / 10000⌋)` of an epoch's open tasks go to operators that are not bonded, and bonded operators are served first. The count is that of the epoch's planned tasks, `count_e`, not of those actually locked.
+  - Together the caps bound take-and-abandon griefing however many operator names are created.
+  - At genesis everyone is unbonded, so until the first completion at most `max(1, ⌊cap_unbonded_bps × Σ_f count_e(f) / 10000⌋)` open tasks flow per epoch. This cold-start throttle is intended; each completion makes its operator bonded.
+- **End of bootstrap.** Bootstrap ends for the whole network, not per operator. The `MiningPool` holds the state, and the end is recorded at an epoch start, as the epoch from which open tasks require `S_min`:
+  - at the first epoch start at which at least `n_boot` *ready* operators each hold free stake of at least `S_min`, and either `T_boot` epochs have passed since genesis or the total stake exceeds `X_boot`. The relayer posts the count and the total with the epoch's parameters, and the contract applies the rule.
+  - at the epoch start `T_boot_max` epochs after genesis in any case (the `MiningPool` fixes this end time at deployment as `GENESIS + T_boot_max × epoch length` and tests `block.timestamp` against it, not a posted epoch number; if the epoch length later changes, the end time stays, and bootstrap ends at the first epoch start at or after it), by time alone, whatever the relayer posts, so that operators cannot prolong bootstrap by not staking.
+  - A *ready* operator has no recorded exit and free stake of at least `S_min`. During bootstrap no one is penalized (§6.6), so a ready operator can take an open task when bootstrap ends. `n_boot` counts `operator_id`s, not independent parties: one party can split its stake across names, and the cost of reaching `n_boot` is `n_boot × S_min` of stake (with `X_boot` beside it). Free stake is as for bids (stake less reservations), the same test an open-task bid then meets. The total stake counts the stake of operators without a recorded exit, reserved stake included; bonds are not stake and are not counted.
+  - Without the `n_boot` condition, bootstrap could end with no operator able to take an open task, and with no completions no bond would be released.
+  - From the recorded epoch the orchestrator sets `required_stake = S_min` on open tasks. The relayer could post a false count or total: that ends bootstrap early (open tasks then need `S_min`) or not at all before `T_boot_max`. It is visible (§6.8), and `T_boot_max` bounds it.
+- **After bootstrap.** An open task requires `S_min`, as a client task does. Every operator that can take an open task can therefore bid for client tasks, and is subject to the refusal and penalty rules. An operator builds its stake from its net rewards and released bonds, through the staking path. If no operator holds `S_min` at `T_boot_max`, open tasks stop until one stakes. An exempt operator (§6.6) is not penalized and resumes as soon as it has `S_min` of free stake. Any other operator, including one first registered or seen bidding with stake 0 during bootstrap, is new after bootstrap and starts penalized for `N` epochs.
+- **During bootstrap.** Refusal and the penalty do not apply. Most operators hold no stake and cannot bid for client tasks, and those that do are not penalized for declining them. Client tasks are served only by staked operators, and only as far as they choose. Bootstrap is therefore kept short (`T_boot`, §6.9).
+
+The founding team mines under the same rules, from stake 0 (whitepaper §4.1.2).
+
+### 6.8 Trust
+
+Phase 3 has a single orchestrator (§5.2). The contract checks the release limits, the price formula, the count bound, the family list, the task identity, `FEE_CAP`, the seed commits and reveals, the bond credits (bound by the settlement commitment), releases, forfeit bounds and exits (signed by the operator), the settlement deadlines, and the end of bootstrap at `T_boot_max`. It relies on the orchestrator, as relayer, for:
+- `G_raw` behind `G_ref`, and the idle estimate `idle_e` behind `count_e`;
+- which operators receive open tasks;
+- the refusal record;
+- the claimed `BaseFee_dispatch`;
+- the open-task circuit ids;
+- the posted `BaseFee_start,e`, which sets `count_e`;
+- the open-task assignments recorded by `lockOpenTask` and `assign`, behind each forfeit's assignee;
+- the ready count and total stake behind the end of bootstrap, before `T_boot_max`, and the list of operators exempt from the starting penalty (those with no recorded exit and `S_min` of stake at the epoch start that records the end);
+- applying the recorded end of bootstrap to open tasks' `required_stake` (the contract does not check bid stakes);
+- until beacon verification is fixed, the beacon value behind `seed_e`;
+- that an open task's deadline passed or its result was off the reference, behind each bond forfeit (the bond contract bounds the amount and refuses a repeat);
+- stake reservations, which stay in the orchestrator's ledger.
+
+Each is published: the epoch parameters and the refusal record's hash on chain, the BaseFee record and receipts off chain. Anyone can recompute them, and a wrong figure is visible, but it is not refused on chain. A relayer that claims too high a BaseFee spends the budget sooner and pays more per task. The BaseFee it claims counts at most `FEE_CAP` in `p_pay`, and it cannot exceed the lock limits of §6.2 (`releasable`, the day cap and `B_e`).
+
+### 6.9 Parameters
+
+| Parameter | Value | Status |
+| --- | --- | --- |
+| `POOL` | 178,500,000 WQC | fixed |
+| Half-life | 4 years | fixed |
+| Day cap | 2 × the day's release | fixed |
+| `fri_bps` for open tasks | 5000 (`low`) | fixed |
+| Epoch | 1 day | provisional |
+| `G_min`; capacity verification (benchmark, frequency, period, penalty for false advertisement) | — | open; to be fixed before `G_ref` and the refusal rule |
+| `FEE_CAP` | — | governance; raised with the market |
+| Family list (generators, `gas_f`, `w_f`) | — | open; governance |
+| Beacon verification on chain | — | open |
+| `T_p` | — (example: 1 minute) | provisional; from devnet timing |
+| `W` / `θ_bps` / `k_min` | 7 epochs / 1000 / 3 | provisional; θ at least 3–5× the honest miss rate measured on devnet |
+| `N` | 30 epochs | provisional |
+| `T_boot` / `X_boot` / `n_boot` / `T_boot_max` | 30–90 epochs (range under study) / — / — / — | open; `n_boot ≥ 1`, `T_boot ≤ T_boot_max`; `T_boot` is separate from `N` |
+| `bond_share_bps` / `bond_tasks` | 5000 / 20 | provisional; `0 < bond_share_bps ≤ 10000` (0 would empty the bond and the bonded test) |
+| `bond_exit` | — | open; `bond_exit ≥ T_life = escrowTimeout + challengeWindow + resolveTimeout + finalizeGrace` |
+| `cap_op0` / `cap_op_max` | — | open |
+| `cap_unbonded_bps` | 1000 (10% of the epoch's open tasks) | provisional |
+| `S_min` | — | open; testnet bids reserve the stake they name |
+| `Δ_seed` / `Δ_reveal` / `Δ_close` / `Δ_post` | — | open; `Δ_reveal > 0`, `Δ_close` over the block timestamp tolerance, `Δ_seed ≥ Δ_close` + one beacon period + `Δ_post`, `Δ_seed + Δ_reveal` < epoch |
+| Staking path (deposit, withdrawal, reservations and forfeits on mainnet) | — | open; needed for client tasks too, and for the Pool to run after bootstrap |
+| `reclaimDelay` | — | open |
+| Where results, receipts and the refusal record are published | — | open |
+| `escrowTimeout` / `finalizeGrace` | — | open; now hard deadlines (§6.5): `escrowTimeout` covers the task window plus building the receipt and including `settle`; `finalizeGrace` covers generating the SNARK wrap and including `finalizeWithProof`. Too short, and a correct result is refunded |
+| `resolveTimeout` | — | open; covers the resolver's re-verification and its transaction. After it, a challenge can no longer be resolved, and the task can only be reverted by reclaim, even if the challenge was wrong; so it assumes the resolver is available |
+
+`N`, `W`, `T_boot` and `T_boot_max` all count epochs. If the epoch length changes, they are set again together with the miss-rate calculation behind `θ`, except that `T_boot_max`'s end time, fixed at deployment (§6.7), does not move. The day cap and `lockedOn` stay per calendar day. With epochs shorter than a day, several epochs share one day's cap, and each `B_e` is bounded by what is left of it (§6.3).
+
+**Implementation status.** None of §6 is implemented. Testnet settles off chain with no Pool. Needed before §6 can run:
+- **Token and supply:**
+  - a `WQCToken` without owner `mint` or `burn()`, issued at genesis;
+  - `FoundationVesting` funded at genesis instead of by `fund()`;
+  - the `MiningPool` contract: the family list on chain, governance updates of the list and of `FEE_CAP` with their delay, the seed commit and reveal registry, the epoch parameters (`G_raw`, `idle_e`, `BaseFee_start`, beacon), `lockOpenTask` with `lockedIn`, `taskAmount`, `lockedAt`, `lockSeq`, the assignee and the exit check, `assign`, a view of the lock counter and of recorded exits (read by `lockOpenTask` and `assign`), `GENESIS` and the fixed end time of `T_boot_max`, the bootstrap state and its end, `onSettled` and `reclaim`;
+  - the supply view;
+  - the bond contract: `credit` from settlement, credits `(k, address, remaining)` per operator and the completed count, release at `k + bond_tasks`, `forfeit` bounded, only while the task is `EscrowLocked`, refused for credited or pending tasks (`credited`, `forfeited`, kept permanently), the acceptance of bond credits at `settle` (refused for forfeited operators and when `lockSeq > exitSeq`), `exitSeq` per operator, `credit` once per operator and task, for operators not assigned and after `lockedAt + escrowTimeout`, partial consumption, exit (Ed25519 request check, with an audited verifier and its gas measured, `bond_exit`, withdrawal, refusal afterwards);
+  - the staking path (§6.7).
+- **Settlement:** `lockedAt` and the hard deadlines of `settle`, `resolveChallenge` and `finalizeWithProof` (§6.5); bond credits in strictly increasing `operator_id` order, accepted by the bond contract at `settle` and dropped on every revert (upheld challenge and reclaim alike); the reclaim path, including the `Challenged` timeout that returns the challenger's ETH bond (also needed for client tasks); a view of a task's refund for `onSettled`; the bond credits in `settle` (the escrow equality with them, `bondCreditsHash`, no payout entry for a net of 0) and the `credit` calls at finalize, and §5.1's receipt with gross and withheld per payee.
+- **Orchestrator:**
+  - `required_stake` per task, used by both the bid and the dispatch stake checks (`StakeCanPass`, `VerifyOperatorStake`), with the 0 case skipping them and reserving 0, while `VerifyOperatorBid` (the operator signature) still runs and a bid that passes it still binds the peer to its operator (`BindPeerOperator`); no automatic dev stake for open tasks; the bid stake rule of [`p2p-protocols.md`](p2p-protocols.md) §5 changed to match;
+  - the epoch parameters, the posted `G_raw`, `idle_e` and `BaseFee_start`, the seed and the family generators;
+  - the relayer;
+  - leaving open tasks out of the BaseFee queue;
+  - the queue gate and the refusal record;
+  - bonds and caps, the ready count and total stake for the end of bootstrap, the published list of exempt operators, and `required_stake = S_min` on open tasks from the recorded epoch;
+  - the open-task receipt fields.
+- **Capacity verification** (§6.3).
+
+---
+
+## 7. Worked examples
 
 ### Small circuit
 
@@ -181,10 +458,10 @@ A 50-qubit scalar slice at χ = 128 has workspace $\lceil 50 \times 128^{2} \tim
 
 ---
 
-## 7. See also
+## 8. See also
 
 - [`architecture.md`](architecture.md) §6–8 — trust, settlement contract, migration
 - [`architecture-current.md`](architecture-current.md) §4 — live Redis / env / HTTP / receipt wiring
 - [`contraction-tree.md`](contraction-tree.md) — scalar whose `VRAM_MiB` is the tree peak and whose `estimated_slices` is 1
 - [`zk-SNARK.md`](zk-SNARK.md) — SNARK wrap for on-chain validity finalize
-- [`../whitepaper/WHITEPAPER_0.5_en.md`](../whitepaper/WHITEPAPER_0.5_en.md) §4 — supply, burn narrative, vesting
+- [`../whitepaper/WHITEPAPER_0.6_en.md`](../whitepaper/WHITEPAPER_0.6_en.md) §4 — supply, burn narrative, vesting; §4.1.3 — principles of the Mining Pool release (§6)

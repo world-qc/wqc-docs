@@ -23,7 +23,7 @@ The HTTP API reference is rendered at **<https://world-qc.github.io/wqc-docs/>**
 | [`/spec/OpenQASM.md`](spec/OpenQASM.md) | Working spec | B | OpenQASM 2.0/3.0 linear subset: what submit accepts, and what it refuses |
 | [`/spec/p2p-protocols.md`](spec/p2p-protocols.md) | Working spec | B | Swarm libp2p wire contract: protocol IDs, framing, signature payload layouts, message shapes |
 | [`/spec/zk-STARK.md`](spec/zk-STARK.md) | Present | A | zk-STARK protocol specification (narrative + normative appendices) |
-| [`/spec/economics.md`](spec/economics.md) | Draft | A | D-PoUW fees, escrow, economics receipt, on-chain settlement (atomic finalize, optimistic commitment) |
+| [`/spec/economics.md`](spec/economics.md) | Draft | A | D-PoUW fees, escrow, economics receipt, on-chain settlement (atomic finalize, optimistic commitment), Mining Pool release (§6) |
 | [`/openapi`](openapi/) | Generated | — | Published HTTP API descriptions, synced from the implementation repositories — **not** edited here ([why](openapi/README.md)) |
 | [`/site`](site/) | Generated | — | Sources for the rendered API reference published to GitHub Pages |
 | [`/examples`](examples/) | Present | B | Circuit SSOT, E2E harness, [`compose.yml`](examples/compose.yml) (builds need separate checkouts of sibling repos — see [`examples/README.md`](examples/README.md)) |
