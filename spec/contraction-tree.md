@@ -2,8 +2,8 @@
 
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-07
-- **Verified against:** `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
+- **Verified:** 2026-12-26
+- **Verified against:** `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
 
@@ -30,8 +30,9 @@ It covers:
 
 A dispatch with no tree is [`mps-scalar.md`](mps-scalar.md). Expectation and
 `sample_counts` never carry a tree. The node does not build a plan. The
-network order comes from a bounded, seeded greedy search (§3.2). There is no
-cotengra dependency. WebGPU stays off by default. `max_qubit_capability` is
+network order comes from a bounded, seeded search: greedy passes, sweeps, and
+bisections, then subtree reconfiguration (§3.2). There is no cotengra
+dependency. WebGPU stays off by default. `max_qubit_capability` is
 unchanged.
 
 ## 1. When a tree is attached
@@ -82,17 +83,18 @@ including the same tree. It does not move the slice onto the MPS path.
 the SHA3-256 of the parent circuit JSON. A branched slice still hashes the
 pruned compact circuit.
 
-Examples, nearest neighbour unless noted. Peaks are `peak_bytes`.
+Examples, nearest neighbour unless noted. Peaks are `peak_bytes`, with the
+network tree reconfigured (§3.2).
 
 | Circuit | State tree | Network tree | Attached | Quote |
 |---------|-----------:|-------------:|----------|-------|
 | 16q depth-8 RY+CNOT brickwork | 1310784 | 22528 | network | 1 slice, `VRAM_MiB` 1 |
-| 20q all-to-all CNOT clique | 25165856 | 1277952 | network | 1 slice. Without the tree it is rejected (cut width over χ, every wire touched) |
+| 20q all-to-all CNOT clique | 25165856 | 1179648 | network | 1 slice. Without the tree it is rejected (cut width over χ, every wire touched) |
 | 50q depth-8 RY+CNOT brickwork | does not fit | 95488 | network | 1 slice |
-| 50q depth-16 RY+CNOT brickwork | does not fit | 17367040 | network | 1 slice. Without the tree it would time-split at boundary bond 16 |
+| 50q depth-16 RY+CNOT brickwork | does not fit | 281600, split | network | 1 slice. Without the tree it would time-split at boundary bond 16 |
 | 50q, one `H` on each wire | 1600 | 1696 | state | 1 slice |
-| 1D 30q depth-32 RY+RZ+CNOT brickwork | does not fit | 8388736, split | network | 1 slice. Without the tree it is rejected |
-| 1D 100q depth-32 RY+RZ+CNOT brickwork | does not fit | 8388736, split | network | 1 slice |
+| 1D 30q depth-32 RY+RZ+CNOT brickwork | does not fit | 4476608, split | network | 1 slice. Without the tree it is rejected |
+| 1D 100q depth-32 RY+RZ+CNOT brickwork | does not fit | 4754368, split | network | 1 slice |
 | 2D 8×8 depth-12 RY+RZ+CNOT grid | does not fit | does not fit | none | rejected (`2^30`) |
 
 Wherever a time split fits (boundary bond at most χ=128), a network tree has
@@ -249,7 +251,7 @@ its width: on a 1D brickwork of depth `d` it is about `d/2 + 2` legs with
 split gates (`d + 3` without). Among all candidates that fit, whole and split,
 the plan keeps the fewest flops, then the smaller peak, then the earlier of:
 the whole-gate search, the forward sweep, the reverse sweep, the split search,
-the bisection.
+the bisection. The tree kept then goes through reconfiguration (below).
 A cheap circuit therefore keeps its whole-gate tree and needs no new node
 capability. When no candidate fits, there is no network tree, and the reason
 reported is the whole-gate plain greedy's.
@@ -272,35 +274,66 @@ bisected, and see at most 30000 leaves in all. On a 2D grid a bisection cuts
 between rows, where few bonds cross, and so avoids the partial row a sweep
 carries; on a long 1D circuit the sweep stays better.
 
+**Reconfiguration.** When the planner has gone past the whole-gate search, the
+tree it kept is reconfigured, as cotengra's `subtree_reconfigure`. A node's
+cost is `2^|legs of both operands|`, its flops. A pass visits the internal
+nodes, the most costly first. At each node the frontier starts as its two
+operands; its most costly internal tensor opens into its operands until the
+frontier holds 8 inputs or only leaves. A DP over subsets finds the cheapest
+order of the frontier with no tensor below the node past 26 legs, and that
+order replaces the subtree when it costs less. Passes stop when one changes
+nothing, or after 8. The tree is then replayed in post-order, left operand
+first, under the width and peak caps, which also gives its declared peak. When
+it passes a cap, the passes run again from the kept tree with a replay after
+each change, and a change that passes a cap is undone; the subtree is then
+solved once more with no tensor wider than its old order's widest. The
+reconfigured tree replaces the kept one only when it fits and takes fewer
+flops.
+
+Then, unless the reconfigured tree takes fewer flops than `12 · leaves ·
+10^4`, the planner builds 12 more bisections of the same leaves (split when
+the circuit has a `CNOT` or `CZ`), with the imbalances and seeds above but
+without the width and peak caps (up to 48 legs). A bisection stops once its
+flops pass 8 times the reconfigured tree's, or `2^45` when no tree fits. The
+three with the fewest flops are reconfigured and replayed under the caps; one
+that fits with fewer flops than the tree so far replaces it, the earlier on a
+tie. A cap can stop a bisection in its first levels while the tree it would
+build reconfigures into one that fits. All of this is bounded by counts, not
+the clock, and the comparisons are of sums of powers of two with stable sorts,
+so the same leaves always give the same tree. Neither the wire nor core
+changes: a reconfigured tree is a network tree like any other.
+
 The orchestrator keeps up to 64 results in memory (at most 2^18 tree nodes in
 all) and drops the least recently used. The cache key hashes each leaf's kind
 and index as well as its legs: two circuits whose skipped gates sit in
 different places have the same legs, and so the same tree shape, but their
 trees name different gate indices.
 
-Measured on nearest-neighbour RY+RZ+CNOT circuits (the search time is the
-orchestrator's):
+Measured on nearest-neighbour RY+RZ+CNOT circuits (the planning time is the
+orchestrator's, on an Apple M-series laptop with one thread; the flops before
+reconfiguration are the tree the candidates above give):
 
-| Circuit | Plain greedy peak | Whole-gate search peak | Attached peak | Planning |
-|---------|------------------:|-----------------------:|--------------:|---------:|
-| 1D 50q depth-8 RY+RZ+CNOT | 95488 | same tree | same, whole | 1 ms |
-| 1D 30q depth-24 RY+RZ+CNOT | does not fit | 326 MB | 524416, split sweep | 1.2 s |
-| 2D 7×7 depth-8 RY+RZ+CNOT | does not fit | 306 MB | 4503552, split bisection | 0.52 s |
-| 1D 30q depth-32 RY+RZ+CNOT | does not fit | does not fit | 8388736, split sweep | 2.3 s |
-| 1D 100q depth-32 RY+RZ+CNOT | does not fit | does not fit | 8388736, split sweep | 2.6 s |
-| 2D 6×6 depth-12 RY+RZ+CNOT | does not fit | does not fit | 41943040, split bisection | 0.97 s |
-| 2D 8×8 depth-8 RY+RZ+CNOT | does not fit | does not fit | 35258368, split bisection | 1.2 s |
-| 2D 8×8 depth-10 RY+RZ+CNOT | does not fit | does not fit | 169345024, split bisection | 1.5 s |
-| 2D 8×8 depth-11 RY+RZ+CNOT | does not fit | does not fit | 152305664, split bisection | 1.7 s |
-| 2D 10×10 depth-8 RY+RZ+CNOT | does not fit | does not fit | 536871040, split sweep | 1.9 s |
-| 2D 7×7 depth-12 RY+RZ+CNOT | does not fit | does not fit | 620756992, split bisection | 1.4 s |
-| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | 1.8 s |
+| Circuit | Plain greedy peak | Whole-gate search peak | Attached peak | log2 flops (before) | Planning |
+|---------|------------------:|-----------------------:|--------------:|--------------------:|---------:|
+| 1D 50q depth-8 RY+RZ+CNOT | 95488 | same tree | same, whole | 16.8 (same) | 1 ms |
+| 1D 30q depth-24 RY+RZ+CNOT | does not fit | 326 MB | 357696, split | 22.5 (25.3) | 1.4 s |
+| 2D 7×7 depth-8 RY+RZ+CNOT | does not fit | 306 MB | 1318912, split | 22.7 (23.9) | 0.64 s |
+| 1D 30q depth-32 RY+RZ+CNOT | does not fit | does not fit | 4476608, split | 26.8 (29.7) | 2.7 s |
+| 1D 100q depth-32 RY+RZ+CNOT | does not fit | does not fit | 4754368, split | 28.9 (31.5) | 3.7 s |
+| 2D 6×6 depth-12 RY+RZ+CNOT | does not fit | does not fit | 50331648, split | 28.2 (29.8) | 1.7 s |
+| 2D 8×8 depth-8 RY+RZ+CNOT | does not fit | does not fit | 5259776, split | 25.7 (27.2) | 1.4 s |
+| 2D 8×8 depth-10 RY+RZ+CNOT | does not fit | does not fit | 46145536, split | 28.9 (31.4) | 2.6 s |
+| 2D 8×8 depth-11 RY+RZ+CNOT | does not fit | does not fit | 134283264, split | 30.2 (31.4) | 2.8 s |
+| 2D 10×10 depth-8 RY+RZ+CNOT | does not fit | does not fit | 269566784, split | 30.5 (35.1) | 2.3 s |
+| 2D 7×7 depth-12 RY+RZ+CNOT | does not fit | does not fit | 671088640, split | 32.8 (35.1) | 3.0 s |
+| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | — | 2.9 s |
 
-The plan keeps the fewest flops, not the smallest peak: on 8×8 depth 10
-the forward sweep peaks at 67108992 bytes with 3.3·10^9 flops, the bisection at
+The plan keeps the fewest flops, not the smallest peak: before
+reconfiguration, on 8×8 depth 10 the forward sweep peaks at 67108992 bytes with 3.3·10^9 flops, the bisection at
 169345024 with 2.8·10^9.
 
-On an Apple M-series laptop (release build), core contracts the 1D depth-32 split sweep in
+On an Apple M-series laptop (release build), on the trees before
+reconfiguration, core contracts the 1D depth-32 split sweep in
 0.8 s at 30 qubits and 2.6 s at 100 qubits, and a 100-qubit depth-40 sweep
 (134217856 bytes) in 49 s. It contracts the 8×8 depth-10 bisection in 0.97 s
 (the forward sweep takes 4.8 s; the amplitudes agree to 3·10^-15), 8×8
