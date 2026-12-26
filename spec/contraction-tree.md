@@ -83,17 +83,18 @@ including the same tree. It does not move the slice onto the MPS path.
 the SHA3-256 of the parent circuit JSON. A branched slice still hashes the
 pruned compact circuit.
 
-Examples, nearest neighbour unless noted. Peaks are `peak_bytes`.
+Examples, nearest neighbour unless noted. Peaks are `peak_bytes`, with the
+network tree reconfigured (§3.2).
 
 | Circuit | State tree | Network tree | Attached | Quote |
 |---------|-----------:|-------------:|----------|-------|
 | 16q depth-8 RY+CNOT brickwork | 1310784 | 22528 | network | 1 slice, `VRAM_MiB` 1 |
-| 20q all-to-all CNOT clique | 25165856 | 1277952 | network | 1 slice. Without the tree it is rejected (cut width over χ, every wire touched) |
+| 20q all-to-all CNOT clique | 25165856 | 1179648 | network | 1 slice. Without the tree it is rejected (cut width over χ, every wire touched) |
 | 50q depth-8 RY+CNOT brickwork | does not fit | 95488 | network | 1 slice |
-| 50q depth-16 RY+CNOT brickwork | does not fit | 17367040 | network | 1 slice. Without the tree it would time-split at boundary bond 16 |
+| 50q depth-16 RY+CNOT brickwork | does not fit | 281600, split | network | 1 slice. Without the tree it would time-split at boundary bond 16 |
 | 50q, one `H` on each wire | 1600 | 1696 | state | 1 slice |
-| 1D 30q depth-32 RY+RZ+CNOT brickwork | does not fit | 8388736, split | network | 1 slice. Without the tree it is rejected |
-| 1D 100q depth-32 RY+RZ+CNOT brickwork | does not fit | 8388736, split | network | 1 slice |
+| 1D 30q depth-32 RY+RZ+CNOT brickwork | does not fit | 4476608, split | network | 1 slice. Without the tree it is rejected |
+| 1D 100q depth-32 RY+RZ+CNOT brickwork | does not fit | 4754368, split | network | 1 slice |
 | 2D 8×8 depth-12 RY+RZ+CNOT grid | does not fit | does not fit | none | rejected (`2^30`) |
 
 Wherever a time split fits (boundary bond at most χ=128), a network tree has
