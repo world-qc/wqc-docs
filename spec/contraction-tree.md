@@ -299,7 +299,10 @@ three with the fewest flops are reconfigured, and so are the forward and the
 reverse sweep built without the caps, with the same stop (a sweep that builds
 the kept tree itself is skipped, since it was reconfigured already). Each is
 replayed under the caps; one that fits with fewer flops than the tree so far
-replaces it, the earlier on a tie, in that order. A cap can stop a bisection
+replaces it, the earlier on a tie, in that order. When none of these fits and
+no tree fits yet, the other bisections are reconfigured and replayed the same
+way, fewest flops first, up to the first that fits: the flops before
+reconfiguration say little about the tree after it. A cap can stop a bisection
 in its first levels, or a sweep halfway along a 2D grid, while the tree it
 would build reconfigures into one that fits; a capped sweep can also fit and
 lose to another candidate before it is reconfigured. All of this is bounded by counts, not
@@ -330,15 +333,18 @@ reconfiguration are the tree the candidates above give):
 | 2D 8×8 depth-11 RY+RZ+CNOT | does not fit | does not fit | 134283264, split | 30.2 (31.4) | 2.8 s |
 | 2D 10×10 depth-8 RY+RZ+CNOT | does not fit | does not fit | 269566784, split | 30.5 (35.1) | 2.3 s |
 | 2D 10×10 depth-10 RY+RZ+CNOT | does not fit | does not fit | 537328960, split | 32.4 (none fits) | 4.1 s |
+| 2D 9×9 depth-11 RY+RZ+CNOT | does not fit | does not fit | 805371904, split | 33.6 (none fits) | 4.2 s |
 | 2D 7×7 depth-12 RY+RZ+CNOT | does not fit | does not fit | 671088640, split | 32.8 (35.1) | 3.6 s |
-| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | — | 3.9 s |
+| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | — | 4.5 s |
 
 The plan keeps the fewest flops, not the smallest peak: before
 reconfiguration, on 8×8 depth 10 the forward sweep peaks at 67108992 bytes with 3.3·10^9 flops, the bisection at
 169345024 with 2.8·10^9. After reconfiguration a sweep built without the caps
 wins there. On 10×10 depth 10 both capped sweeps pass the peak cap
 and no bisection reconfigures into a tree that fits; the forward sweep built
-without the caps takes 2^36.4 flops and reconfigures to 2^32.4.
+without the caps takes 2^36.4 flops and reconfigures to 2^32.4. On 9×9 depth
+11 the three cheapest bisections (2^36.2 to 2^36.4) and both sweeps pass a cap
+once reconfigured; the fourth reconfigures from 2^36.4 to 2^33.6 and fits.
 
 On an Apple M-series laptop (release build), on the trees before
 reconfiguration, core contracts the 1D depth-32 split sweep in
