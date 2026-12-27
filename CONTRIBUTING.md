@@ -50,6 +50,8 @@ These define the public protocol narrative (whitepapers, yellowpaper-like specs,
 4. **Versioned whitepapers are historical.** Prefer adding a **new versioned file** or an errata / scope note over rewriting an already published version in place. In-place edits to published versions are limited to errata-style corrections that maintainers explicitly approve.
 5. **Maintainers may close or request redesign** of PRs that change Tier A meaning without prior discussion. This is intentional: these docs are cited by the community and must stay reviewable.
 
+Until mainnet, maintainers may make substantive Tier A changes in a pull request without a prior issue. The pull request states what changes and why, and whether implementations match. Contributors outside the maintainers still open an issue first.
+
 ### Tier B — Working specs and examples
 
 Implementation snapshots, examples, and operational notes that track the codebase. These may evolve with the code. Still keep PRs focused, and call out any behavior change that workers or clients must follow.
