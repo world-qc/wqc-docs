@@ -25,7 +25,7 @@ All fee, reward, burn, and escrow amounts are **Planck integers**. No floating-p
 
 ## 2. Billing unit and gas
 
-The atomic billing unit is one **sub-task** (one slice execution + one leaf STARK). An exact-tree scalar slice is the full parent register ([`contraction-tree.md`](contraction-tree.md)). Every other slice is a compact register.
+The atomic billing unit is one **sub-task** (one slice execution + one leaf STARK, except on an unproved slice, §2.1). An exact-tree scalar slice is the full parent register ([`contraction-tree.md`](contraction-tree.md)). Every other slice is a compact register.
 
 ```
 Gas_quantum = α·VRAM_MiB + β·GateCount + γ·TraceRows + SampleCost + ObservableCost
@@ -39,6 +39,8 @@ R_net       = required_votes × R_compute + R_pcs
                                               (80%, worker budget)
 Burn        = TotalFee − R_net                (pWQC: 20%, and what the divisions leave)
 ```
+
+An unproved slice (§2.1) is a sub-task with no leaf STARK. It pays `R_compute` and `Burn` as above, and its `R_pcs` is neither paid nor charged, so `Burn` stays what it is on a proved slice.
 
 | Symbol | Meaning | Normative source |
 | --- | --- | --- |
@@ -63,10 +65,12 @@ Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may e
 | Role | Count | Earns |
 | --- | --- | --- |
 | **Quorum majority** | `required_votes` | `R_compute` each, an equal share of the 40% compute part |
-| **PCS delivery** | exactly one successful delivery per slice | `R_pcs` once |
+| **PCS delivery** | exactly one successful delivery per proved slice | `R_pcs` once |
 | **Burn reserve** | per slice | `Burn` (may fund stragglers; remainder burned) |
 
 PCS delivery may be: the nominated leaf-proof winner, an open-call spill builder, or a composer-operator fallback when the swarm does not deliver. Prebuilt PCS is paid once; composer fallback is not double-paid.
+
+Every slice is proved except, in a network tree whose `k` edges are sliced ([`contraction-tree.md`](contraction-tree.md) §3.3), the `2^k − 1` slices that give a sliced edge the value 1. The leaf STARK proves the whole circuit whatever the slice, so the all-zero slice alone carries it ([`contraction-tree.md`](contraction-tree.md) §7), and quorum alone stands behind the others. Such an unproved slice has no PCS delivery: it pays `R_compute` to its majority and reserves `Burn`, 60% of its `TotalFee`, and its `R_pcs` part is not charged.
 
 | Kind | Payout | Burn interaction |
 | --- | --- | --- |
@@ -96,15 +100,19 @@ Off-chain ledgers (testnet Redis) may **accrue** rewards at quorum / PCS / strag
 ### 3.1 Quote bound
 
 ```
-estimated_slices = 1                  (2^30, and rejected, for a scalar that cannot run as one leaf)
+estimated_slices = 1, or 2^k for a network tree with k sliced edges
+                   (2^30, and rejected, for a scalar that cannot run as one leaf or a sliced tree)
 TotalFee         = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
 per_slice        = TotalFee                (40% compute, shared by the votes + 40% R_pcs + 20% burn)
-escrow           = estimated_slices × per_slice × safety_factor
+per_unproved     = per_slice − R_pcs        (60%: a slice that carries no proof, §2.1)
+escrow           = (per_slice + (estimated_slices − 1) × per_unproved) × safety_factor
 ```
+
+With one slice the escrow is `per_slice × safety_factor`. A sliced tree's slices all have the same tree and the same `Gas_quantum`, and only one of them is proved (§2.1), so the bound is that slice in full and every other slice at 60%: `per_slice × (1 + 0.6 × (2^k − 1)) × safety_factor`, up to Planck rounding.
 
 Escrow holds nothing for spot checks, which the orchestrator computes itself (§2.1).
 
-Slicing fixes only wires no gate touches, each with its `0` branch, so every task is one leaf ([`mps-scalar.md`](mps-scalar.md) §4) and `estimated_slices` is 1. For `sample_counts` and `expectation` the leaf is priced at a compact width of at most 26 qubits (the slice scheduler's dense width, implementation default). A scalar task (`statevector_scalar`, or empty `output_mode`) is priced at a stand-in width of 2048 qubits (one χ=128 MPS in 1 GiB) when no circuit is given. With a circuit whose exact tree (state or network) fits, `estimated_slices` is 1 and `VRAM_MiB` is the tree peak ([`contraction-tree.md`](contraction-tree.md)); that quote is not saturated, including when the MPS rules would reject the circuit. Otherwise, with a circuit, `estimated_slices` follows the MPS rules of [`mps-scalar.md`](mps-scalar.md) §§4–5, and is 1 or a rejection. On the MPS path, and only on it, the node is given the parent site order: fixed qubits are removed and the survivors are packed into the compact register. It does not recompute a new order on the pruned circuit. A tree dispatch leaves `mps_site_order` empty. A cut crossed by w two-qubit gates, with m sites on its smaller side, has width `2^min(w, m)`. A one-site side stays at width 2 however many gates touch that qubit. The estimate is 1 when the wires a gate touches fit in 2048 qubits and every cut is within χ=128, for example a nearest-neighbor chain, or when the register fits and a time split keeps both halves under the overlap budget (χ≤16, or ≤8 with swap margin). Otherwise it is 2^30, and the quote or submit is rejected; fixing a touched wire would drop its gates, and fixing an idle wire does not narrow a cut. The estimate also refuses more than 100000 gates or 4096 qubits, and reports 2^30. The quote gate and qubit check applies to every output mode. Stragglers do not increase the escrow bound; they draw from deferred burn.
+Slicing fixes only wires no gate touches, each with its `0` branch, so every task is one leaf ([`mps-scalar.md`](mps-scalar.md) §4) and `estimated_slices` is 1. The exception is a scalar whose network fits only with `k` edges sliced and whose state tree does not fit ([`contraction-tree.md`](contraction-tree.md) §3.3): its `2^k` slices contract parts of the network whose amplitudes sum to the task's, `estimated_slices` is `2^k` (at most 256), and `VRAM_MiB` is one slice's peak. For `sample_counts` and `expectation` the leaf is priced at a compact width of at most 26 qubits (the slice scheduler's dense width, implementation default). A scalar task (`statevector_scalar`, or empty `output_mode`) is priced at a stand-in width of 2048 qubits (one χ=128 MPS in 1 GiB) when no circuit is given. With a circuit whose exact tree (state or network) fits unsliced, `estimated_slices` is 1 and `VRAM_MiB` is the tree peak ([`contraction-tree.md`](contraction-tree.md)); that quote is not saturated, including when the MPS rules would reject the circuit. Otherwise, with a circuit, `estimated_slices` follows the MPS rules of [`mps-scalar.md`](mps-scalar.md) §§4–5, and is 1 or a rejection. On the MPS path, and only on it, the node is given the parent site order: fixed qubits are removed and the survivors are packed into the compact register. It does not recompute a new order on the pruned circuit. A tree dispatch leaves `mps_site_order` empty. A cut crossed by w two-qubit gates, with m sites on its smaller side, has width `2^min(w, m)`. A one-site side stays at width 2 however many gates touch that qubit. The estimate is 1 when the wires a gate touches fit in 2048 qubits and every cut is within χ=128, for example a nearest-neighbor chain, or when the register fits and a time split keeps both halves under the overlap budget (χ≤16, or ≤8 with swap margin). Otherwise it is 2^30, and the quote or submit is rejected; fixing a touched wire would drop its gates, and fixing an idle wire does not narrow a cut. The estimate also refuses more than 100000 gates or 4096 qubits, and reports 2^30. The quote gate and qubit check applies to every output mode. Stragglers do not increase the escrow bound; they draw from deferred burn.
 
 ---
 
