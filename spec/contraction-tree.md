@@ -3,7 +3,7 @@
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-12-27
-- **Verified against:** `wqc-core@dee697b` `wqc-node@7f325bc` on `main` (§2, §4, §5 and §7, a network tree's `sliced` edges: core contracts one slice, snaps it to the slice grid and proves only the all-zero slice; bit 17; the orchestrator does not emit `sliced` yet). Prior snapshot: `wqc-orchestrator@661f1fe` on `main` (§3.2, bisections reconfigured until one fits). Prior snapshot: `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
+- **Verified against:** `wqc-orchestrator@ea76ac8` on `main` (§1, §2, §3.3, §5, §6, §7 and §8: a network tree that does not fit is sliced, its `2^k` slices dispatched with bit 17, voted on the slice grid, summed into the manifest, and only the all-zero slice proved). Prior snapshot: `wqc-core@dee697b` `wqc-node@7f325bc` on `main` (§2, §4, §5 and §7, a network tree's `sliced` edges: core contracts one slice, snaps it to the slice grid and proves only the all-zero slice; bit 17). Prior snapshot: `wqc-orchestrator@661f1fe` on `main` (§3.2, bisections reconfigured until one fits). Prior snapshot: `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
 
@@ -22,7 +22,7 @@ It covers:
 
 - when a tree is attached, which kind, and when the task stays on the MPS path (§1);
 - the JSON the signature carries (§2);
-- the plans that produce it (§3);
+- the plans that produce it, and how a network that does not fit is sliced (§3);
 - what core executes, and what it rejects (§4);
 - the signed suffix (§5);
 - the quote and the gas inputs (§6);
@@ -39,8 +39,10 @@ unchanged.
 
 The orchestrator plans both kinds at quote, at submit, and at `Start`, with the
 same rules each time (§3). When both fit, it attaches the one with the smaller
-`peak_bytes`; on a tie it keeps the state tree. The scheduler keeps the `Start`
-tree and does not plan again while it dispatches. The node does not plan.
+`peak_bytes`; on a tie it keeps the state tree. When no network tree fits, it
+slices the network (§3.3) and attaches the sliced tree when the state tree does
+not fit either. The scheduler keeps the `Start` tree and does not plan again
+while it dispatches. The node does not plan.
 
 Quote treats an empty `output_mode` as `statevector_scalar`, and submit stores
 it as `statevector_scalar` before the task is saved, so no dispatch carries an
@@ -50,6 +52,7 @@ empty `output_mode`.
 |---------|--------|
 | Quote with no circuit | No tree. Submit rejects an empty circuit. The 2048-qubit MPS stand-in in [`mps-scalar.md`](mps-scalar.md) §4 |
 | Non-empty, plan fits | One slice. `estimated_slices = 1`. Not saturated |
+| Non-empty, network fits only sliced, state tree does not fit | `2^k` slices of `k` sliced edges (§3.3). `estimated_slices = 2^k`. Not saturated |
 | Non-empty, plan returns no tree | No tree. One MPS slice, idle wires fixed, or a time split; otherwise rejected ([`mps-scalar.md`](mps-scalar.md) §4) |
 | `expectation`, `sample_counts` | No tree, in either case |
 
@@ -70,17 +73,19 @@ send it to such a node: it selects only nodes whose width holds the task. When f
 bidders than the group needs do, the task fails before dispatch (metric reason
 `no_scalar_width`), is refunded, and no node is slashed.
 
-The dispatched slice has empty `slice_assignments`, `qubit_count` equal to
+The dispatched slice has empty `slice_assignments` (a slice of a sliced tree has
+its `n_<edge>` assignments, §2), `qubit_count` equal to
 `original_qubit_count`, `mps_time_split` zero, and `mps_site_order` empty.
 `mps_max_bond_dim` is the value the MPS path would send: the boundary bond when
 that path would time-split, and the χ the circuit needs otherwise
 ([`mps-scalar.md`](mps-scalar.md) §2). The STARK
-trace is still an MPS sweep (§7). A slice that already has assignments does not
-receive a tree. Recovery of a failed tree slice resends that saved sub-task,
+trace is still an MPS sweep (§7). A slice with fixed wires (`e_` assignments)
+does not receive a tree. Recovery of a failed tree slice resends that saved sub-task,
 including the same tree. It does not move the slice onto the MPS path.
 
 `PruneCircuitBySlice` on empty assignments is the identity, so `circuit_id` is
-the SHA3-256 of the parent circuit JSON. A branched slice still hashes the
+the SHA3-256 of the parent circuit JSON. The same holds for every slice of a
+sliced tree: its `n_<edge>` assignments fix network edges, not wires. A branched slice still hashes the
 pruned compact circuit.
 
 Examples, nearest neighbour unless noted. Peaks are `peak_bytes`, with the
@@ -95,7 +100,8 @@ network tree reconfigured (§3.2).
 | 50q, one `H` on each wire | 1600 | 1696 | state | 1 slice |
 | 1D 30q depth-32 RY+RZ+CNOT brickwork | does not fit | 4476608, split | network | 1 slice. Without the tree it is rejected |
 | 1D 100q depth-32 RY+RZ+CNOT brickwork | does not fit | 4754368, split | network | 1 slice |
-| 2D 8×8 depth-12 RY+RZ+CNOT grid | does not fit | does not fit | none | rejected (`2^30`) |
+| 2D 8×8 depth-12 RY+RZ+CNOT grid | does not fit | 940572672, 2 edges sliced | network | 4 slices (§3.3) |
+| 2D 6×6 depth-20 RY+RZ+CNOT grid | does not fit | does not fit within 8 sliced edges | none | rejected (`2^30`) |
 
 Wherever a time split fits (boundary bond at most χ=128), a network tree has
 fitted in every circuit measured so far. For circuits no tree can hold, the
@@ -145,9 +151,9 @@ holds a sliced edge has that leg dropped. With one edge sliced, the network
 tree of `CNOT(0,1)·H(0)` slicing edge 2 (the output of `H`) ends
 `…,"peak_bytes":<peak>,"sliced":[2]}`.
 
-**Implementation status.** Core executes sliced trees (§4) and nodes carry
-them (§5), but the orchestrator's planner emits none yet: every dispatched
-tree has no `sliced` and empty assignments.
+The slice ID of a sub-task spells its values in `sliced` order, one `0` or
+`1` per edge (`"10"` gives `sliced[0]` the value 1 and `sliced[1]` the value
+0), so the all-zero slice is `"0…0"`.
 
 ## 3. Planners
 
@@ -366,6 +372,62 @@ reconfiguration, core contracts the 1D depth-32 split sweep in
 (the forward sweep takes 4.8 s; the amplitudes agree to 3·10^-15), 8×8
 depth 11 in 0.98 s, and 7×7 depth 12 in 12 s.
 
+### 3.3 Sliced edges
+
+When no network tree fits (§3.2), the planner slices one. Its starts are the
+bisections and the two sweeps built without the caps in §3.2. Each is
+reconfigured with up to 48 legs, and the three with the fewest flops are cut.
+A cut drops one edge from every leaf that holds it (§2). The planner cuts one
+edge at a time:
+
+- The candidates are the legs of every internal tensor within 2 legs of the
+  widest, never an edge of a `ket0` or `bra0` leaf.
+- It takes the candidate that leaves the narrowest tree, then the one with the
+  fewest flops, then the lowest edge.
+- After each cut it replays the start's order on the cut leaves under the caps
+  (26 legs, 1 GiB). When that fits, it reconfigures the tree, and keeps it
+  once one slice ends in time on a reference node.
+- Past 8 edges the start gives no tree.
+
+Among the cut starts it keeps the fewest flops over all `2^k` slices, then the
+earliest start. When none gives a tree, the circuit has no tree and stays on
+the MPS path (§1). Every step is bounded by counts, so quote, submit and
+`Start` slice the same edges.
+
+One slice ends in time when its reference time is within half the sub-task's
+announced deadline, and within half the node's default compute timeout of 300
+s. The deadline is the one a `low` task of the same qubits and gates gets. The
+reference time is:
+
+$$t = 	ext{traffic} \cdot 3.5 \cdot 10^{-10}\ 	ext{s} + 	ext{flops} \cdot 8 \cdot 10^{-10}\ 	ext{s} + 5\ 	ext{s}$$
+
+The rates are a testnet miner Pod's, measured on 9×9 depth 11 (7.1 GB of
+traffic and 1.34·10^10 flops in 13 s) and on 10×10 depth 10 (56.9 GB and
+5.56·10^9 flops in 24 s). They only decide how many edges to cut: nodes still
+judge the announced per-slice work themselves ([`work-budget.md`](work-budget.md)).
+
+Measured on nearest-neighbour RY+RZ+CNOT grids (the orchestrator's planning,
+on an Apple M-series laptop with one thread; the budget is 150 s in every row):
+
+| Circuit | Sliced edges | Peak per slice | log2 flops per slice | Reference time | Planning |
+|---------|-------------:|---------------:|---------------------:|---------------:|---------:|
+| 2D 7×7 depth-14 | 2 | 671088640 | 33.09 | 15.1 s | 8.8 s |
+| 2D 8×8 depth-12 | 2 | 940572672 | 35.45 | 46.6 s | 9.2 s |
+| 2D 8×8 depth-13 | 3 | 604504064 | 35.18 | 40.5 s | 13.0 s |
+| 2D 10×10 depth-11 | 4 | 603979776 | 33.72 | 18.8 s | 10.7 s |
+| 2D 6×6 depth-18 | 8 | 671121408 | 32.73 | 13.8 s | 9.5 s |
+| 2D 6×6 depth-20 | does not fit within 8 | — | — | — | 2.3 s |
+
+In these rows the caps, not the budget, decide `k`. Planning is single-threaded.
+On the testnet orchestrator (two shared vCPUs) the 8×8 depth-13 plan took 44 s,
+so quote and submit answer within 2 minutes rather than the server's usual
+15 s. The result is cached as in §3.2.
+
+`WQC_NETWORK_FORCE_SLICED_EDGES=k` (0, off, by default) is for testing. It
+cuts exactly `k` edges of a network tree that fits, ignoring the budget, and
+attaches that tree even where the state tree would do. Its slices must sum to
+the unsliced amplitude. The cache key includes `k`.
+
 ## 4. Executor
 
 Core contracts the tree once. For a state tree, the amplitude is `⟨0…0\|ψ⟩`: the
@@ -454,7 +516,8 @@ Sliced edges have a capability bit too. Core lists `NETWORK_EDGE_SLICE` in
 unchanged. A core without the bit refuses a tree with assignments, and an
 older node re-encodes a sliced tree without `sliced` and rejects its
 signature, so a sliced tree must go only to nodes with bit 17. The
-orchestrator does not require bit 17 yet, since it emits no sliced tree (§2).
+orchestrator asks for bit 17 in `required_features` of every task whose tree
+slices edges, so only such nodes bid.
 
 A network tree's task also announces the tree's `traffic` and `flops` as
 `work` and asks for bit 4 (`1 << 4`), so only nodes that judge whether they can
@@ -479,6 +542,20 @@ the escrow and the payment see one workspace.
 A scalar with no tree keeps `⌈N · χ² · 32 / 2^20⌉` and, when a time split is
 planned, the boundary bond from [`mps-scalar.md`](mps-scalar.md) §5.5.
 
+For a sliced tree, `estimated_slices` is `2^k`, and `VRAM_MiB` and `per_slice`
+are one slice's (every slice has the same tree). Only the all-zero slice is
+proved (§7), so the others carry no PCS reward, and the escrow is the all-zero
+slice in full plus 60% of `per_slice` for each other slice
+([`economics.md`](economics.md) §3.1):
+
+```text
+escrow = per_slice × (1 + 0.6 × (2^k − 1)) × safety_factor
+```
+
+On testnet, a 6×6 depth-16 task forced to 2 sliced edges locked
+`3.173 × 2.8 = 8.8844` WQC and spent all of it: the all-zero slice paid compute,
+PCS and burn, and the other three paid compute and burn.
+
 ## 7. Proof
 
 The leaf STARK is the unitary AIR of the MPS sweep ([`zk-STARK.md`](zk-STARK.md)).
@@ -502,16 +579,26 @@ sliced values are all 0 carries the leaf STARK. Every other slice returns its
 amplitude with an empty proof (`stark_proof_b64` empty, `output_result_hash`
 over the slice's amplitude), and its node keeps no leaf PCS for it.
 
+The orchestrator verifies the STARK of the all-zero slice only. It refuses any
+other slice that brings a proof, and stores no proof record for one. It asks
+only the all-zero slice's winner for a leaf PCS, so the task's root proof has
+one leaf. Votes on a slice are compared on its grid $g_k$ (§4), in quorum, in
+recovery and for stragglers. When every slice is resolved, the finalizer sums
+the slices' amplitudes in f64 in ascending slice ID and snaps the sum to
+$10^{-6}$. The manifest carries that sum as its top-level `complex_result`,
+beside `slices`, and `root_hash` covers it. On testnet, 6×6 depth 16 and 7×7
+depth 12, forced to 2 sliced edges, gave the unsliced amplitudes exactly on the
+$10^{-6}$ grid.
+
 The AIR does not bind the exact amplitude to the circuit. Quorum agreement on
 the snapped amplitude is what clients can rely on. This is the same kind of
 trust as a time-split amplitude, and it is not a proof of a general circuit.
 
 ## 8. Out of scope
 
-- Planning which network edges to slice when no order fits in 26 legs or
-  1 GiB, even with split gates, and dispatching and summing the slices. Core
-  executes a sliced tree (§4), but the orchestrator emits none yet, so such a
-  circuit stays on the MPS path (§1).
+- Refusing at quote a sliced task whose total work (`2^k` slices) is too large.
+- Choosing the edges to slice by the peak they leave rather than the width,
+  and making the planning faster than §3.3 measures.
 - Splitting `CCNOT`, or any gate other than `CNOT` and `CZ`.
 - Any cotengra-shaped planner (hypergraph partitioning, simulated annealing
   over trees).

@@ -63,9 +63,11 @@ jq_expectation_merged() {
   jq -c '[.slices[] | select(.expectation_result != null) | .expectation_result] | last' "$manifest"
 }
 
+# A sliced network tree's manifest carries the task's amplitude, the sum of its
+# slices, at the top level; otherwise the one scalar slice has it.
 jq_scalar_merged() {
   local manifest="$1"
-  jq -c '[.slices[] | select(.complex_result != null) | .complex_result] | last' "$manifest"
+  jq -c 'if .complex_result != null then .complex_result else ([.slices[] | select(.complex_result != null) | .complex_result] | last) end' "$manifest"
 }
 
 assert_manifest() {

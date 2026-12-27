@@ -1433,8 +1433,12 @@ components:
         escrow_pwqc:
           type: string
           description: |
-            `per_slice_pwqc` × `estimated_slices`. Rewards are paid from it
-            and never exceed it; the rest is refunded.
+            `per_slice_pwqc` × `estimated_slices`, except for a network
+            tree whose `k` edges are sliced: `estimated_slices` is `2^k`,
+            only the all-zero slice carries a proof, and every other slice
+            is budgeted at 60% of `per_slice_pwqc` (no PCS reward), so the
+            escrow is `per_slice_pwqc` × (1 + 0.6 × (2^k − 1)). Rewards are
+            paid from it and never exceed it; the rest is refunded.
         escrow_wqc:
           type: string
         estimated_slices:
