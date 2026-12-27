@@ -2,7 +2,7 @@
 
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
-- **Verified:** 2026-12-26
+- **Verified:** 2026-12-27
 - **Verified against:** `wqc-orchestrator@661f1fe` on `main` (§3.2, bisections reconfigured until one fits). Prior snapshot: `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
@@ -343,8 +343,8 @@ reconfiguration, on 8×8 depth 10 the forward sweep peaks at 67108992 bytes with
 wins there. On 10×10 depth 10 both capped sweeps pass the peak cap
 and no bisection reconfigures into a tree that fits; the forward sweep built
 without the caps takes 2^36.4 flops and reconfigures to 2^32.4. On 9×9 depth
-11 the three cheapest bisections (2^36.2 to 2^36.4) and both sweeps pass a cap
-once reconfigured; the fourth reconfigures from 2^36.4 to 2^33.6 and fits.
+11 the three cheapest bisections (2^36.18 to 2^36.39) and both sweeps pass a cap
+once reconfigured; the fourth reconfigures from 2^36.41 to 2^33.64 and fits.
 
 On an Apple M-series laptop (release build), on the trees before
 reconfiguration, core contracts the 1D depth-32 split sweep in
