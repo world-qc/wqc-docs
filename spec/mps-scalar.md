@@ -121,7 +121,7 @@ branch, returns a wrong amplitude.
   tries a time split (§5). If a plan exists, the parent is one slice. Otherwise the task
   fails: fixing an idle wire does not narrow a cut.
 
-Every scalar task is therefore one leaf, or it is rejected. Quote and submit apply the
+Every scalar task on this path is therefore one leaf, or it is rejected. (A scalar whose network tree fits only with edges sliced is not on this path: it is `2^k` tree slices, [`contraction-tree.md`](contraction-tree.md) §3.3.) Quote and submit apply the
 same rules, so the scheduler fails only when the pool is narrower than the quote's
 stand-in width:
 

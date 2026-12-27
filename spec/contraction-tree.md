@@ -534,7 +534,7 @@ The node checks that signature and copies `contraction_tree` onto
 `POST /api/v1/economy/quote` gains no fields. Coefficients stay
 `α · VRAM_MiB + β · GateCount + γ · TraceRows` with `α = β = γ = 1`.
 
-For a scalar whose tree fits, `estimated_slices` is 1 and `VRAM_MiB` is
+For a scalar whose tree fits unsliced, `estimated_slices` is 1 and `VRAM_MiB` is
 `⌈peak_bytes / 2^20⌉`, which is 0 when the peak is 0. The time-split bond
 override does not apply. Settlement of that sub-task uses the same peak, so
 the escrow and the payment see one workspace.
