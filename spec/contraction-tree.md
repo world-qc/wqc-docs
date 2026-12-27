@@ -3,7 +3,7 @@
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-12-26
-- **Verified against:** `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
+- **Verified against:** `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
 
@@ -295,10 +295,14 @@ Then, unless the reconfigured tree takes fewer flops than `12 · leaves ·
 the circuit has a `CNOT` or `CZ`), with the imbalances and seeds above but
 without the width and peak caps (up to 48 legs). A bisection stops once its
 flops pass 8 times the reconfigured tree's, or `2^45` when no tree fits. The
-three with the fewest flops are reconfigured and replayed under the caps; one
-that fits with fewer flops than the tree so far replaces it, the earlier on a
-tie. A cap can stop a bisection in its first levels while the tree it would
-build reconfigures into one that fits. All of this is bounded by counts, not
+three with the fewest flops are reconfigured, and so are the forward and the
+reverse sweep built without the caps, with the same stop (a sweep that builds
+the kept tree itself is skipped, since it was reconfigured already). Each is
+replayed under the caps; one that fits with fewer flops than the tree so far
+replaces it, the earlier on a tie, in that order. A cap can stop a bisection
+in its first levels, or a sweep halfway along a 2D grid, while the tree it
+would build reconfigures into one that fits; a capped sweep can also fit and
+lose to another candidate before it is reconfigured. All of this is bounded by counts, not
 the clock, and the comparisons are of sums of powers of two with stable sorts,
 so the same leaves always give the same tree. Neither the wire nor core
 changes: a reconfigured tree is a network tree like any other.
@@ -322,15 +326,19 @@ reconfiguration are the tree the candidates above give):
 | 1D 100q depth-32 RY+RZ+CNOT | does not fit | does not fit | 4754368, split | 28.9 (31.5) | 3.7 s |
 | 2D 6×6 depth-12 RY+RZ+CNOT | does not fit | does not fit | 50331648, split | 28.2 (29.8) | 1.7 s |
 | 2D 8×8 depth-8 RY+RZ+CNOT | does not fit | does not fit | 5259776, split | 25.7 (27.2) | 1.4 s |
-| 2D 8×8 depth-10 RY+RZ+CNOT | does not fit | does not fit | 46145536, split | 28.9 (31.4) | 2.6 s |
+| 2D 8×8 depth-10 RY+RZ+CNOT | does not fit | does not fit | 33804352, split | 27.6 (31.4) | 3.1 s |
 | 2D 8×8 depth-11 RY+RZ+CNOT | does not fit | does not fit | 134283264, split | 30.2 (31.4) | 2.8 s |
 | 2D 10×10 depth-8 RY+RZ+CNOT | does not fit | does not fit | 269566784, split | 30.5 (35.1) | 2.3 s |
-| 2D 7×7 depth-12 RY+RZ+CNOT | does not fit | does not fit | 671088640, split | 32.8 (35.1) | 3.0 s |
-| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | — | 2.9 s |
+| 2D 10×10 depth-10 RY+RZ+CNOT | does not fit | does not fit | 537328960, split | 32.4 (none fits) | 4.1 s |
+| 2D 7×7 depth-12 RY+RZ+CNOT | does not fit | does not fit | 671088640, split | 32.8 (35.1) | 3.6 s |
+| 2D 8×8 depth-12 RY+RZ+CNOT | does not fit | does not fit | does not fit | — | 3.9 s |
 
 The plan keeps the fewest flops, not the smallest peak: before
 reconfiguration, on 8×8 depth 10 the forward sweep peaks at 67108992 bytes with 3.3·10^9 flops, the bisection at
-169345024 with 2.8·10^9.
+169345024 with 2.8·10^9. After reconfiguration a sweep built without the caps
+wins there. On 10×10 depth 10 both capped sweeps pass the peak cap
+and no bisection reconfigures into a tree that fits; the forward sweep built
+without the caps takes 2^36.4 flops and reconfigures to 2^32.4.
 
 On an Apple M-series laptop (release build), on the trees before
 reconfiguration, core contracts the 1D depth-32 split sweep in
