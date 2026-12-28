@@ -62,7 +62,7 @@ A v2 (sv-stark) leaf has no PCS delivery. Every majority node proves the leaf, i
 | `BaseFee` | WQC per gas, stored as sWQC | Locked per parent task at submit; may adjust globally between tasks |
 | `fri_bps` | TotalFee scale vs `normal`, per tier | `low` 5000, `normal` 10000, `high` 20000, `ultra` / empty / unknown 25000 |
 
-`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size (`low` 1, `normal` and `high` 2, `ultra` 3) does not change what a client pays: the majority nodes share the 40% compute part equally, so a sub-task costs its `TotalFee` at every tier, and `fri_bps` alone prices the tier (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split (80/0/20 on a v2 leaf). Integer division is in Planck.
+`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size (`low` 1, `normal` and `high` 2, `ultra` 3) does not change what a client pays: the majority nodes share the compute part (40%, 80% on a v2 leaf) equally, so a sub-task costs its `TotalFee` at every tier, and `fri_bps` alone prices the tier (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split (80/0/20 on a v2 leaf). Integer division is in Planck.
 
 VRAM is measured in **MiB**, not KiB, so default coefficients keep per-slice rewards compatible with the 210M supply.
 
@@ -115,7 +115,8 @@ estimated_slices = 1, or 2^k for a network tree with k sliced edges
 TotalFee         = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
 per_slice        = TotalFee                (40% compute, shared by the votes + 40% R_pcs + 20% burn;
                                             a v2 leaf: 80% compute + 20% burn)
-per_unproved     = per_slice − R_pcs        (60%: a slice that carries no proof, §2.1)
+per_unproved     = per_slice − R_pcs        (60%: a slice that carries no proof, §2.1;
+                                            only a v1 slice, never a v2 leaf, so R_pcs is 40%)
 escrow           = (per_slice + (estimated_slices − 1) × per_unproved) × safety_factor
 ```
 
@@ -162,7 +163,7 @@ Phase 3 keeps a **single orchestrator** for routing. Settlement moves on-chain a
 4. **Signed payout registration.** Operators bind an `0x` payout address with an Ed25519 signature before they can receive on-chain rewards. The orchestrator publishes each binding with the operator's public key and signature, so anyone can check that a settled payout address is the operator's own.
 5. **Relayer.** Phase 3 may use the orchestrator (or a designated relayer) to submit settle transactions. Permissionless settle using the same commitments is a compatible extension.
 
-Settlement has hard deadlines for `settle`, challenge resolution and finalize, for client tasks too: a correct result settled or finalized after them is not paid, and the escrow is returned (§6.5). Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the 40/40/20 intent above.
+Settlement has hard deadlines for `settle`, challenge resolution and finalize, for client tasks too: a correct result settled or finalized after them is not paid, and the escrow is returned (§6.5). Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the split intent above (40/40/20, 80/0/20 on a v2 leaf).
 
 Out of scope for on-chain settlement: DHT multi-orchestrator, replacing libp2p PeerID with an EVM address, or requiring testnet to issue `0x` balances before mainnet.
 
