@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WQC Orchestrator Client HTTP API
-  version: 0.4.1
+  version: 0.4.2
   description: |
     Public HTTP JSON API served on port **9000**. This file is the source of
     truth for client-facing request and response shapes.
@@ -364,7 +364,11 @@ paths:
         omitted `classical_bit_count` as the bits the circuit references. An
         `expectation` without `observables` is not judged and returns 200. A
         scalar that no exact tree, MPS leaf or time split can run also
-        returns 400.
+        returns 400. A task a v2 (sv-stark) leaf takes is priced on the
+        leaf the quote plans as submit does, by its gate rows and qubits
+        and not its gates (docs `economics.md` §2); without `circuit`, or
+        an `expectation` without `observables`, nothing is planned and the
+        task is priced as a v1 leaf.
       operationId: postEconomyQuote
       requestBody:
         required: true
