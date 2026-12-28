@@ -29,6 +29,10 @@ The atomic billing unit is one **sub-task** (one slice execution + one leaf STAR
 
 ```
 Gas_quantum = α·VRAM_MiB + β·GateCount + γ·TraceRows + SampleCost + ObservableCost
+                                              (v1 leaf, exact tree, MPS)
+Gas_quantum = α·VRAM_MiB + γ·TraceRows_v2 + SampleCost + ObservableCost
+                                              (v2 leaf)
+TraceRows_v2 = ⌈(20480 + W + ⌈5 · 2^n / 4⌉) / 128⌉
 fri_bps     = tier table (below): low 5000, normal 10000, high 20000, ultra 25000
 TotalFee    = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
               (pWQC; BaseFee in sWQC / gas; normal tier is fri_bps = 10000)
@@ -44,9 +48,10 @@ An unproved slice (§2.1) is a sub-task with no leaf STARK. It pays `R_compute` 
 
 | Symbol | Meaning | Normative source |
 | --- | --- | --- |
-| `VRAM_MiB` | Peak workspace size | Scalar with an exact tree ([`contraction-tree.md`](contraction-tree.md)): $\lceil \mathrm{peak\_bytes} / 2^{20} \rceil$. Other scalar (`statevector_scalar`, or an empty `output_mode`) with no tree: $\lceil N \chi^{2} \times 32 / 2^{20} \rceil$ with $\chi = \min(\mathrm{task}, 128)$ (task χ 0 means 128). `sample_counts` and `expectation`: $\lceil 2^{q} \times 16 / 2^{20} \rceil$ for compact width $q$ |
-| `GateCount` | Pruned gate list length | Length of the dispatched circuit |
+| `VRAM_MiB` | Peak workspace size | Scalar with an exact tree ([`contraction-tree.md`](contraction-tree.md)): $\lceil \mathrm{peak\_bytes} / 2^{20} \rceil$. Other scalar (`statevector_scalar`, or an empty `output_mode`) with no tree: $\lceil N \chi^{2} \times 32 / 2^{20} \rceil$ with $\chi = \min(\mathrm{task}, 128)$ (task χ 0 means 128). `sample_counts` and `expectation`: $\lceil 2^{q} \times 16 / 2^{20} \rceil$ for compact width $q$. A v2 leaf, in every output mode: $\lceil 2^{n} \times 16 / 2^{20} \rceil$, its dense state |
+| `GateCount` | Pruned gate list length | Length of the dispatched circuit. Not charged on a v2 leaf: `W` counts its gates |
 | `TraceRows` | STARK execution trace rows | $\max(4, \mathrm{GateCount}+1)$ of the dispatched sub-task. A worker's work report is not signed or bound by its proof: it is an observation and sets no fee, reward or slash |
+| `TraceRows_v2` | A v2 leaf's proving work, in trace rows | $\lceil (20480 + W + \lceil 5 \cdot 2^{n} / 4 \rceil) / 128 \rceil$. `W` is the leaf's gate rows (`sv_leaf_rows`, the tail's on a cut circuit) and `n` its qubits with ancillas (`sv_leaf_qubits`), both from the orchestrator's plan of the dispatched sub-task, never from a worker. A sub-task stored without `sv_leaf_qubits` takes `n` = its register, at most 16 |
 | `SampleCost` | Shots drawn | $\lfloor \mathrm{shots} / 1024 \rfloor$ of the dispatched sub-task; 0 without shots. No coefficient (fixed at 1) |
 | `ObservableCost` | Pauli terms evaluated | $\lfloor \mathrm{terms} / 64 \rfloor$, counting the Pauli terms of all the sub-task's observables; 0 without observables. No coefficient (fixed at 1) |
 | `BaseFee` | WQC per gas, stored as sWQC | Locked per parent task at submit; may adjust globally between tasks |
@@ -58,7 +63,7 @@ VRAM is measured in **MiB**, not KiB, so default coefficients keep per-slice rew
 
 Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may expose overrides; changing defaults is a Tier A substantive change.
 
-**Implementation status (v2 leaves).** A v2 (sv-stark) leaf is budgeted as $W_{\mathrm{eff}} = W + 3 \cdot \max(0,\ 2^{n} - 2^{16})$ rows ([`zk-STARK.md`](zk-STARK.md) §6.4), about $3 \cdot 2^{n}$ for a wide leaf and far more than `TraceRows`. Today its proving cost is carried only by the `VRAM_MiB` term, which also grows as $2^{n}$ but with a small weight. The weight is to be set from proving times measured on testnet before mainnet.
+**Why a v2 leaf is priced by its rows.** A v2 (sv-stark) leaf's proof costs far more than its gates suggest, and does not grow with its depth once only the tail is proved ([`zk-STARK.md`](zk-STARK.md) §6.4). On the testnet miners (2026-12-28, up to 17 qubits, the widest that fit), one leaf took about 2.0 s + 9.5·10⁻⁵ s per gate row + 1.2·10⁻⁴ s per basis state to prove, whatever its output mode and depth. `TraceRows_v2` counts that time in gate rows: 20480 rows for the 2 s, `W`, and 5/4 of a row per basis state, 128 rows to a trace row, about 80 gas per second of proving. Its gates are in `W`, so `GateCount` is not added. Before `SampleCost` and `ObservableCost`, a leaf on 8 qubits of depth 8 costs 222 gas, one on 17 qubits 2466, and one on 14 qubits 1345 whatever its depth.
 
 ### 2.1 Roles paid from `TotalFee`
 
