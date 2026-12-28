@@ -300,6 +300,7 @@ $$\begin{gathered}
 * $\text{VRAM}_{\text{peak}}$: Peak workspace of the computation, in MiB.
 * $\text{GateCount}$: Number of gates in the circuit.
 * $\text{TraceRows}$: Rows of the STARK execution trace, $\max(4, \text{GateCount} + 1)$.
+* A state-vector (v2) leaf proof costs what its trace rows and its $2^{n}$ basis states cost to prove, not what its gates cost. For such a leaf, $\text{TraceRows}$ counts that proving work, $\text{VRAM}_{\text{peak}}$ is its dense state, and $\text{GateCount}$ is not added (its gates are in its trace rows). The economics specification (§2) gives the formula, set from proving times measured on testnet.
 * $\text{SampleCost} = \lfloor \text{shots} / 1024 \rfloor$, for measurement sampling.
 * $\text{ObservableCost} = \lfloor \text{Pauli terms} / 64 \rfloor$, for expectation values.
 
