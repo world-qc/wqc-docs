@@ -38,13 +38,18 @@ TotalFee    = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
               (pWQC; BaseFee in sWQC / gas; normal tier is fri_bps = 10000)
 R_compute   = TotalFee × 40 / 100 / required_votes
                                               (pWQC, per quorum majority node)
+            = TotalFee × 80 / 100 / required_votes
+                                              (v2 leaf)
 R_pcs       = TotalFee × 40 / 100             (pWQC, once per slice PCS delivery)
+            = 0                               (v2 leaf: no PCS delivery)
 R_net       = required_votes × R_compute + R_pcs
                                               (80%, worker budget)
 Burn        = TotalFee − R_net                (pWQC: 20%, and what the divisions leave)
 ```
 
 An unproved slice (§2.1) is a sub-task with no leaf STARK. It pays `R_compute` and `Burn` as above, and its `R_pcs` is neither paid nor charged, so `Burn` stays what it is on a proved slice.
+
+A v2 (sv-stark) leaf has no PCS delivery. Every majority node proves the leaf, its vote carries that proof and is verified with it, and the composer builds the root on one of those proofs ([`zk-STARK.md`](zk-STARK.md) §8.5): no node delivers anything after the vote. So the 40% that pays the PCS delivery of a v1 leaf goes to the majority with the compute part, 80% in all, and `Burn` stays 20%. A v2 leaf costs the client its `TotalFee` as any other proved slice.
 
 | Symbol | Meaning | Normative source |
 | --- | --- | --- |
@@ -57,7 +62,7 @@ An unproved slice (§2.1) is a sub-task with no leaf STARK. It pays `R_compute` 
 | `BaseFee` | WQC per gas, stored as sWQC | Locked per parent task at submit; may adjust globally between tasks |
 | `fri_bps` | TotalFee scale vs `normal`, per tier | `low` 5000, `normal` 10000, `high` 20000, `ultra` / empty / unknown 25000 |
 
-`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size (`low` 1, `normal` and `high` 2, `ultra` 3) does not change what a client pays: the majority nodes share the 40% compute part equally, so a sub-task costs its `TotalFee` at every tier, and `fri_bps` alone prices the tier (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split. Integer division is in Planck.
+`fri_bps` prices prove and verify work. It is a table per tier, not a function of a proof system's query count: the fee is quoted before a sub-task is sent as a v1 or a v2 leaf, and the two ladders differ (v1 8 / 16 / 32 / 40 queries, sv-stark v2 22 / 32 / 37 / 42; [`zk-STARK.md`](zk-STARK.md) §5.1). `low` uses `required_votes = 1` and is limited to tasks whose result is bound without votes ([`zk-STARK.md`](zk-STARK.md) §5.1). Quorum size (`low` 1, `normal` and `high` 2, `ultra` 3) does not change what a client pays: the majority nodes share the compute part (40%, 80% on a v2 leaf) equally, so a sub-task costs its `TotalFee` at every tier, and `fri_bps` alone prices the tier (`high` = 2× `normal`). Quote and settlement apply the same `fri_bps` to `TotalFee` before the 40/40/20 split (80/0/20 on a v2 leaf). Integer division is in Planck.
 
 VRAM is measured in **MiB**, not KiB, so default coefficients keep per-slice rewards compatible with the 210M supply.
 
@@ -69,8 +74,8 @@ Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may e
 
 | Role | Count | Earns |
 | --- | --- | --- |
-| **Quorum majority** | `required_votes` | `R_compute` each, an equal share of the 40% compute part |
-| **PCS delivery** | exactly one successful delivery per proved slice | `R_pcs` once |
+| **Quorum majority** | `required_votes` | `R_compute` each, an equal share of the 40% compute part (80% on a v2 leaf) |
+| **PCS delivery** | exactly one successful delivery per proved slice; none on a v2 leaf | `R_pcs` once |
 | **Burn reserve** | per slice | `Burn` (may fund stragglers; remainder burned) |
 
 PCS delivery may be: the nominated leaf-proof winner, an open-call spill builder, or a composer-operator fallback when the swarm does not deliver. Prebuilt PCS is paid once; composer fallback is not double-paid.
@@ -80,8 +85,8 @@ Every slice is proved except, in a network tree whose `k` edges are sliced ([`co
 | Kind | Payout | Burn interaction |
 | --- | --- | --- |
 | Quorum majority | `R_compute` | 20% reserved; settled at task finalize |
-| PCS delivery | `R_pcs` | none |
-| Straggler (correct late result) | 5% of the slice's canonical `R_compute` | paid from deferred burn |
+| PCS delivery | `R_pcs` (none on a v2 leaf) | none |
+| Straggler (correct late result) | 5% of the slice's canonical `R_compute` (of the 80% part on a v2 leaf) | paid from deferred burn |
 | Slash | the slashed operator's balance loses up to the sub-task's `TotalFee`, and its stake reserved for the assignment is forfeited | everything confiscated is burned |
 
 Every amount in this table is computed from the dispatched sub-task (§2), never from a worker's report. A reward or slash on a sub-task goes to the operator whose stake was reserved when it was dispatched, whatever operator the worker's later bids name (§4). A spot check ([`architecture.md`](architecture.md) §5) is the orchestrator's own recomputation of a dispatched slice: it pays no reward and holds no share of the escrow. A node whose vote is off the reference is slashed (row above) and banned, and its vote is not counted. Straggler bonuses use the **canonical** slice `R_compute`. Effective burn may be **below 20%** when stragglers are paid from the reserve; the client is still charged the 20% portion exactly once (as payout or burn).
@@ -108,8 +113,10 @@ Off-chain ledgers (testnet Redis) may **accrue** rewards at quorum / PCS / strag
 estimated_slices = 1, or 2^k for a network tree with k sliced edges
                    (2^30, and rejected, for a scalar that cannot run as one leaf or a sliced tree)
 TotalFee         = Gas_quantum × BaseFee × 10^9 × fri_bps / 10000
-per_slice        = TotalFee                (40% compute, shared by the votes + 40% R_pcs + 20% burn)
-per_unproved     = per_slice − R_pcs        (60%: a slice that carries no proof, §2.1)
+per_slice        = TotalFee                (40% compute, shared by the votes + 40% R_pcs + 20% burn;
+                                            a v2 leaf: 80% compute + 20% burn)
+per_unproved     = per_slice − R_pcs        (60%: a slice that carries no proof, §2.1;
+                                            only a v1 slice, never a v2 leaf, so R_pcs is 40%)
 escrow           = (per_slice + (estimated_slices − 1) × per_unproved) × safety_factor
 ```
 
@@ -156,7 +163,7 @@ Phase 3 keeps a **single orchestrator** for routing. Settlement moves on-chain a
 4. **Signed payout registration.** Operators bind an `0x` payout address with an Ed25519 signature before they can receive on-chain rewards. The orchestrator publishes each binding with the operator's public key and signature, so anyone can check that a settled payout address is the operator's own.
 5. **Relayer.** Phase 3 may use the orchestrator (or a designated relayer) to submit settle transactions. Permissionless settle using the same commitments is a compatible extension.
 
-Settlement has hard deadlines for `settle`, challenge resolution and finalize, for client tasks too: a correct result settled or finalized after them is not paid, and the escrow is returned (§6.5). Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the 40/40/20 intent above.
+Settlement has hard deadlines for `settle`, challenge resolution and finalize, for client tasks too: a correct result settled or finalized after them is not paid, and the escrow is returned (§6.5). Escrow lock / client deposit UX, token contract, burn address, and challenge duration are deployment parameters; they must preserve Planck integer accounting and the split intent above (40/40/20, 80/0/20 on a v2 leaf).
 
 Out of scope for on-chain settlement: DHT multi-orchestrator, replacing libp2p PeerID with an EVM address, or requiring testnet to issue `0x` balances before mainnet.
 
@@ -219,7 +226,7 @@ amount = ⌊gas_f × p_pay × 5000 / 10000⌋                                  (
 - `gas_f` is the `Gas_quantum` (§2) of the task's family f, fixed in the family list (§6.4).
 - `BaseFee_dispatch` is the global BaseFee (sWQC / gas, §3) when the open task is dispatched. Below `FEE_CAP`, the Pool never pays less than a client would pay for the same task at `low`. Clients pay the market BaseFee as before: the Pool puts no floor under it.
 - `FEE_CAP` (pWQC / gas) is a contract value that bounds the BaseFee the relayer can claim. While the market is above `FEE_CAP` and `P_e` is below the market, the Pool pays less than the market, and open tasks are not taken. Governance updates `FEE_CAP`, with effect no earlier than one epoch after the change is announced, and raises it with the orchestrator's BaseFee ceiling.
-- An open task whose `amount` is 0, or whose 40/40/20 split leaves a share of 0, is not issued.
+- An open task whose `amount` is 0, or whose v2 leaf split (§2, 80/0/20) leaves its compute share or its burn at 0, is not issued.
 - Open tasks are not counted in the queue that adjusts BaseFee (§3, step 3). Otherwise the Pool's own tasks would raise the BaseFee it then pays.
 
 **Count.** At the start of epoch e the contract computes, for each family f of the epoch's list:
@@ -262,13 +269,13 @@ The Pool is an ordinary client of settlement (§5.2). Only the orchestrator's **
 `lockOpenTask(e, f, index, circuitId, baseFee, operator_id)`, called at the first dispatch, with `baseFee` the BaseFee at dispatch (`BaseFee_dispatch`, sWQC / gas):
 - checks that e is the current epoch, `index < count_e(f)` and f is in the epoch's family list;
 - computes `taskId`, `gas_f`, `p_pay` and `amount` (§6.3);
-- refuses a task whose `amount` is 0, or whose 40/40/20 split (§2, `required_votes = 1`) leaves a share of 0;
+- refuses a task whose `amount` is 0, or whose v2 leaf split (§2, 80/0/20, `required_votes = 1`) leaves its compute share or its burn at 0;
 - checks the limits of §6.2;
 - records `lockedAmount[taskId] = amount` and `taskAmount[taskId] = amount` (kept after settlement, for forfeits, §6.7), `outstanding += amount`, `lockedOn[d] += amount` and `lockedIn[e] += amount`;
 - records the first assignee, `assigned[taskId][operator_id] = true`, and refuses an `operator_id` whose exit is recorded. Each later dispatch of the task to another operator calls `assign(taskId, operator_id)`, relayer only, which records it the same way and refuses an exited operator too;
 - locks `amount` in settlement as the task's escrow, with the Pool as the client, and records `lockedAt[taskId]`.
 
-Settlement pays the receipt's payees from that escrow with the same 40/40/20 split as any `low` task (§2), and refunds go back to the Pool.
+Settlement pays the receipt's payees from that escrow with the same split as any `low` v2 leaf (§2: 80% to its one node, no `R_pcs`, 20% burned), and refunds go back to the Pool.
 
 Settlement gives every task, client and open alike, hard deadlines. Each is strict (`<`), and after it the task can only be reverted:
 - `settle` is accepted only while `block.timestamp < lockedAt + escrowTimeout`; settlement records `lockedAt` at lock;
@@ -338,7 +345,7 @@ At genesis nobody holds WQC to stake.
 - **Required stake.** Each task carries `required_stake` (pWQC, per assignment). A bid passes the stake check only if its `stake_amount` is at least the task's `required_stake` and at most the operator's free stake, and dispatch checks the same again. Free stake is the operator's stake less what is reserved for assignments in flight. The reservation is the bid's `stake_amount` (§4), for open tasks as for client tasks. A client task requires `S_min`, a deployment parameter (positive), at every tier. A task whose `required_stake` is 0 skips the stake-amount check and the free-stake check, at bid and at dispatch: a bid passes whatever `stake_amount` it names, and its dispatch reserves 0. The operator signature check of the bid still applies. A bid that passes it counts as passing the stake check for §4, so the peer is bound to the bid's operator and the assignment records that operator. During bootstrap, open tasks require 0, so an operator with no stake bids with its node's configured `stake_amount`, unchanged. A bid below the task's `required_stake` is not valid (§6.6). That floor is `S_min` for client tasks and, after bootstrap, for open tasks; during bootstrap it is 0 for open tasks. `S_min` is published, and an operator configures its node to bid at least `S_min`.
 - **Completed.** An open task is *completed* for an operator when it is `Finalized` and the operator is one of its payees (so it held a payout binding at finalize, §6.5). On chain, a completed open task is exactly a `credit` call for that operator: no share is 0 (§6.3), so every payee's withheld amount is at least 1 pWQC. Forfeits apply only to tasks that the operator is not a payee of, so a completed task forfeits nothing. Bond release and `cap_op` count completed open tasks in this sense, and nothing else. The unbonded cap looks only at whether the bond is 0.
 - **Bond.**
-  - From each payee's gross reward on an open task (its compute and proof shares together), `withheld = ⌈gross × bond_share_bps / 10000⌉` is withheld as a bond. Rounding up makes every completed open task add at least 1 pWQC.
+  - From each payee's gross reward on an open task (its compute share: an open task is a v2 leaf and has no proof share, §2), `withheld = ⌈gross × bond_share_bps / 10000⌉` is withheld as a bond. Rounding up makes every completed open task add at least 1 pWQC.
   - Each withheld amount is a *credit*: `(k, address, remaining)`, where k is the operator's count of completed open tasks including this one, address is the payout address of the task's binding, and remaining starts at the withheld amount. The operator's bond is the sum of its credits' `remaining`.
   - A credit is released, its `remaining` to its address, once the operator's completed count reaches `k + bond_tasks`. Release goes to the credit's own address, not to a later binding, for the reason of §5.1: a later change of address does not apply to the task. Release requires further completed open tasks. An operator that stops leaves its bond in place until it exits (below).
   - An operator is *bonded* while its bond is not 0. Its first completed open task makes it bonded. A forfeit that empties the bond makes it unbonded again.
@@ -454,6 +461,18 @@ Burn       = 0.0012 WQC
 ```
 
 The same circuit at `high` (`fri_bps = 20000`) has TotalFee $= 0.012$ WQC. At `low` it is $0.003$ WQC. At `ultra` it is $0.015$ WQC.
+
+### v2 leaf
+
+A `statevector_scalar` v2 leaf on 14 qubits (gas 1345, §2), BaseFee $= 0.001$ WQC/gas, `security_level = normal`:
+
+```
+Gas        = 1345
+TotalFee   = 1.345 WQC
+R_compute  = 0.538 WQC (per majority node, required_votes = 2: 80% shared)
+R_pcs      = 0
+Burn       = 0.269 WQC
+```
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 

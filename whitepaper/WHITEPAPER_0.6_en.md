@@ -337,6 +337,8 @@ $$R_{\text{net}} = V \times R_{\text{compute}} + R_{\text{proof}}, \qquad \text{
 
 (Here $\lfloor \dots \rfloor$ denotes integer division. The remainders it truncates are burned.) For example, a `normal` task with a $\text{Total Fee}$ of 100 pays 20 to each of two computing nodes and 40 to the node that delivers the proof data, and burns 20. A correct result that arrives after the agreement earns a small bonus taken from the burn, so slightly less than 20% is burned in that case.
 
+A state-vector (v2) leaf has no proof data to deliver after the agreement: each of the $V$ nodes proves the leaf and sends its proof with its result. Its $V$ nodes therefore share the whole 80% ($R_{\text{compute}} = \lfloor \lfloor \text{Total Fee} \times 80 \div 100 \rfloor / V \rfloor$, $R_{\text{proof}} = 0$), and 20% is burned as before.
+
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 graph LR
