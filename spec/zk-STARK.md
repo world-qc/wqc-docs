@@ -80,7 +80,7 @@ The STARK subsystem guards against malicious worker behaviors, specifically targ
 
 | Output Mode | Primary Leaf Claim | Auxiliary Binding Obligation |
 | --- | --- | --- |
-| `statevector_scalar` | State-vector unitary leaf (§6.6) when the circuit has one: the final state's digest; the node publishes the state and the verifier reads the `\|0…0⟩` amplitude from it. Otherwise (v1): unitary contraction of a target amplitude scalar. | v2: none (the state hashes to the proved digest). v1: none; an exact contraction tree adds no segment, and the amplitude stays outside the AIR ([`contraction-tree.md`](contraction-tree.md) §7). |
+| `statevector_scalar` | State-vector unitary leaf (§6.6) when the circuit has one: the final state's digest; the node publishes the state and the verifier reads the `\|0…0⟩` amplitude from it. Otherwise (v1): unitary contraction of a target amplitude scalar. | v2: none (the state hashes to the proved digest). v1: a network tree within the proof line carries contraction proofs, which bind its canonical value, the exact contraction of rounded integer leaves (§6.8). Otherwise none: an exact contraction tree adds no segment, and the amplitude stays outside the AIR ([`contraction-tree.md`](contraction-tree.md) §7). |
 | `sample_counts` (Terminal) | State-vector leaf (sv-stark, §6.4): the final state's digest and the counts of the dispatched seed's shots, in one proof. Unmeasured qubits are marginalized by the sampler. | None; the counts are in the statement. |
 | `sample_counts` (Mid-Circuit) | State-vector leaf over the circuit rewritten by deferring its measurements (§6.5). v1 (when the rewritten circuit has no leaf): unitary segment traces bounded by measurement gates. | None for the state-vector leaf. v1: sequential trajectory event stream + zk marginal/shot proofs. |
 | `expectation` | State-vector unitary leaf (§6.6) when the circuit has one; the verifier computes each observable from the published state. Otherwise (v1): algebraic expectation calculation over contracted state. | v2: none (the state hashes to the proved digest). v1: result payload digest binding. |
@@ -91,7 +91,7 @@ A circuit with no rounding step (every gate, after fusion, maps each amplitude t
 
 A terminal `sample_counts` task (only unitary gates before its `MEASURE`s, whether or not every qubit is measured) is proved by the state-vector leaf (§6.4) and its root (§8.5): the statement commits the dispatch context, the final state's digest, the seed and the counts, and the orchestrator verifies the proof against the statement it builds from the dispatch it signed, the digest and counts the node reported, and the seed it dispatched. That is the first path on which the proof, not the quorum, carries the result. A `statevector_scalar` or `expectation` task with a state-vector leaf is proved the same way, the node publishing its final state so the verifier can read the values off the proved digest (§6.6). A whole-register task whose circuit has no rounding step is recomputed by the orchestrator (§2.3; wqc-stark-engine's `wqc_sv_monomial_outputs`), whatever its v1 proof says. A terminal task whose circuit needs no rounding step (X, Z, CNOT, CZ and the like only) has no state-vector leaf: it is proved on the v1 Born path of §7, but its result is the recomputed one above. Every task stays on the v1 paths when the orchestrator runs with v2 off or under validity-proof settlement ([`p2p-protocols.md`](p2p-protocols.md) §6.1).
 
-The other leaf STARKs (§6.1–§6.3, §7) do not yet meet §5–§7. They are proved with empty public inputs, so the §5 context is carried beside the proof rather than committed by it, and the unitary AIR does not yet enforce the §6.3 constraint sets soundly. Until they do, unitary results rest on quorum and the orchestrator's spot checks (recomputation of small slices), Born / marginal / shot-sampling results on the verifier's native recomputation from the published segment, and composition on `verify_root_proof` verifying every child (§8.2). A mid-circuit `sample_counts` task is proved by the state-vector leaf too, over its circuit rewritten with measurements deferred (§6.5, capability bit 6), when that rewritten circuit has a leaf; the trajectory proof (§7.4) remains for the rest. A circuit with an active noise model has no trajectory proof yet: wqc-core samples it one shot at a time without a trace, so its counts rest on the quorum and the spot checks. A v1 trace with a NaN or infinite value does not verify. Since a v1 Born or trajectory segment is checked against the counts but not bound to the circuit, the result manifest reports only a state-vector leaf's counts as distribution-bound (`distribution_scheme` `sv_stark_v2`).
+The other leaf STARKs (§6.1–§6.3, §7) do not yet meet §5–§7. They are proved with empty public inputs, so the §5 context is carried beside the proof rather than committed by it, and the unitary AIR does not yet enforce the §6.3 constraint sets soundly. Until they do, unitary results rest on quorum and the orchestrator's spot checks (recomputation of small slices), Born / marginal / shot-sampling results on the verifier's native recomputation from the published segment, and composition on `verify_root_proof` verifying every child (§8.2). A mid-circuit `sample_counts` task is proved by the state-vector leaf too, over its circuit rewritten with measurements deferred (§6.5, capability bit 6), when that rewritten circuit has a leaf; the trajectory proof (§7.4) remains for the rest. A circuit with an active noise model has no trajectory proof yet: wqc-core samples it one shot at a time without a trace, so its counts rest on the quorum and the spot checks. The contraction proof (§6.8) is not implemented yet: a network tree's amplitude rests on the quorum, and on the spot checks for a tree whose reference fits their cap. A v1 trace with a NaN or infinite value does not verify. Since a v1 Born or trajectory segment is checked against the counts but not bound to the circuit, the result manifest reports only a state-vector leaf's counts as distribution-bound (`distribution_scheme` `sv_stark_v2`).
 
 ---
 
@@ -174,7 +174,7 @@ $$\mathsf{PI} = \{\,\texttt{circuit\_id},\ \texttt{sub\_task\_id},\ \texttt{node
 
 Client `security_level` drives quorum (`required_votes`), bid policy, and the fee multiplier on `TotalFee` (a table per tier, `normal` = 1× and `high` = 2×; normative values in [`economics.md`](economics.md) §2). The same tier is copied onto each signed `SubTask` dispatch and threaded orch → node → `wqc-core` for leaf prove/verify, then through compose / RecAgg for the whole task tree (CGO FFI passes the level into leaf and root verifiers).
 
-`low` is confirmed by one vote, so it is offered only where the result is bound without votes: a state-vector leaf (§6.4, §6.6, or a tail, §6.7), or a circuit with no rounding step that the verifier recomputes (§2.3). A submission at `low` that is neither is refused before escrow, and a one-vote result that was neither proved nor recomputed is not accepted. A v1 leaf does not qualify, its Born and trajectory bindings included: they bind the counts to the segment the proof publishes, and the unitary proof does not yet bind that segment to the circuit (§2.4). Once it does (§6.3), and the link binds the amplitudes on the $10^{-6}$ grid the sampling draws from (it binds them on the $10^{-4}$ grid, §7.3, §7.4), `low` may take them.
+`low` is confirmed by one vote, so it is offered only where the result is bound without votes: a state-vector leaf (§6.4, §6.6, or a tail, §6.7), or a circuit with no rounding step that the verifier recomputes (§2.3). A network tree with contraction proofs (§6.8) is not among them yet: its votes stay. A submission at `low` that is neither is refused before escrow, and a one-vote result that was neither proved nor recomputed is not accepted. A v1 leaf does not qualify, its Born and trajectory bindings included: they bind the counts to the segment the proof publishes, and the unitary proof does not yet bind that segment to the circuit (§2.4). Once it does (§6.3), and the link binds the amplitudes on the $10^{-6}$ grid the sampling draws from (it binds them on the $10^{-4}$ grid, §7.3, §7.4), `low` may take them.
 
 | `security_level` | v1 leaf FRI `num_queries` | sv-stark (v2) leaf FRI `num_queries` |
 | --- | ---: | ---: |
@@ -335,6 +335,78 @@ A terminal circuit (every `MEASURE` after every unitary gate) whose $W$ is over 
 * **Statement and result.** The statement is the leaf's (§6.4, or §6.6 for `statevector_scalar` and `expectation`). The head and the tail are each fused on their own, so the result is that of the head then the tail applied in order, which rounds differently from the whole circuit fused at once: the cut is part of what is proved, and every party derives it from the dispatch.
 * **Cut.** Any cut is sound, since every verifier computes the head. The orchestrator cuts at the earliest gate, within the last $2^{13}$ gates (so the plan stays linear in the circuit), whose tail fits the orchestrator's tail limit (`segment::plan_tail`; [`p2p-protocols.md`](p2p-protocols.md) §6.1). A smaller tail fits more nodes and costs every verifier less. The circuit travels whole with the cut and the tail's index ([`p2p-protocols.md`](p2p-protocols.md) §3.2), so the orchestrator, the node, the composer and a challenger derive the same segments. A circuit with mid-circuit semantics (§6.5) is not cut.
 * **Cost.** The head costs every verifier, and the node, one native run of its gates over $2^n$ amplitudes, with no proof. That run keeps only the $2^n$ amplitudes, not the head's rows, so its memory does not grow with the head: about 10–30 ns per gate row (0.1 s at $2^{22}$ rows; 14 s for the $1.6 \cdot 10^9$ rows of a 100,000-gate head at $n = 16$). The tail costs what a leaf of its rows costs. A segment leaf proves, verifies and wraps like any other: at $n = 16$ and $2^{21}$ rows its proof is within a few KB of an uncut leaf's.
+
+### 6.8 Network Trees: Exact Contraction Proof
+
+A `statevector_scalar` task on an exact network tree ([`contraction-tree.md`](contraction-tree.md)) has no state-vector leaf, and the v1 AIR does not bind its amplitude (§2.3). A **contraction proof** does.
+
+It defines the task's amplitude as a **canonical value**: $X / 2^{e}$, where $X$ is the exact Gaussian integer contraction of integer leaves, built by a fixed rule from the signed circuit and a leaf cut. Proof jobs then prove $X$ modulo small primes, each with one sumcheck chain over the tree. The verifier rebuilds the leaves, checks every chain and recovers $X$. So the canonical value is fixed by the circuit, whatever the votes say.
+
+The canonical value is not the circuit's amplitude in exact arithmetic. Its leaves are rounded, and no a priori bound ties the two together. Rounding a leaf by $2^{-b}$ of its largest entry can be amplified by the contraction above it. Measured on the trees within the line, the canonical value and the `f64` contraction of the same network differ by at most $2 \cdot 10^{-14}$.
+
+The proof is added to the quorum: it does not replace it. It is not implemented yet (§2.4).
+
+* **Proof tree.** The orchestrator dispatches a proof tree: a binary tree over the network's leaves, numbered leaves first and joins after them, each join after both its children.
+  * Its **leaf cut** marks the maximal subtrees whose tensors all have at most $K = 16$ legs. Each such subtree is one **merged leaf**. Given the tree, the cut is unique.
+  * $X$ depends only on the cut. The tree above it sets only the cost.
+  * The proof tree need not be the quorum's tree. Over the same network, and the same sliced edges, the orchestrator picks among candidates by its cost estimate: the quorum's tree, or trees built above blocks of a bisection. Its choice, ties included, does not affect soundness: every party uses the tree it dispatched.
+  * A sliced task has one proof tree for all its slices: each slice's network drops the same sliced legs, so every slice has the same cut. Its canonical encoding, and the blake3 hash of that encoding, belong to the dispatch field that carries it. That field is to be defined in [`p2p-protocols.md`](p2p-protocols.md) §3.2 with the implementation.
+* **Merged leaves.** A tensor is held as Gaussian integer entries $M$ and one binary exponent $E$, so it stands for $M \cdot 2^{E}$. Let $\beta(M)$ be the bit length of $\max(\lvert\mathrm{re}\rvert, \lvert\mathrm{im}\rvert)$ over its entries.
+  * A gate's entries are its `V1_PORTABLE_MATH` values rounded, half to even, to $M \cdot 2^{-44}$.
+  * Each join inside the subtree multiplies and sums the children's integers exactly (128-bit), and adds their exponents. While $\beta > 44$, the result is shifted right one bit, rounding half to even, and $E$ grows by one.
+  * The leaf's scale is $s = -(\beta + E)$, so its largest entry times $2^{s}$ lies in $[1/2, 1)$. The leaf is then shifted to the $2^{-(b+s)}$ grid, rounding half to even, with $b = 24$, so every component is at most $2^{b}$.
+  * An **unrounded leaf** is one whose gates are all monomial with entries in $\{0, \pm 1, \pm i\}$ (X, Y, Z, S, CNOT, CZ, CCNOT, and the like), plus basis states. With every open leg fixed, each of its internal legs is fixed by the gate that writes it, so each entry has at most one nonzero term, and lies in $\{0, \pm 1, \pm i\}$. It keeps those integers, is not normalized ($s = 0$, outside the rule above), and is not rounded.
+  * Let $R$ count the other, **rounded** leaves, and $e = bR + \sum s$, over those leaves. A rounded leaf whose entries are all 0, as a slice can make one, takes $s = 0$.
+
+  Any node, on any hardware, gets the same integers.
+* **Residues.**
+  * The primes $p_0 > p_1 > \ldots$ are those below $2^{21}$ with $p \equiv 1 \pmod{20}$, largest first.
+  * Each prime is taken under both maps $i \mapsto \pm\iota$, with $\iota^2 = -1$. From the two residues the verifier recovers $\mathrm{Re}\,X$ and $\mathrm{Im}\,X$ modulo the prime.
+  * $m$ is set from the plan without contracting, from the cut, the merged leaves' legs, and which leaves are rounded. Let $\lceil\log_2\rceil$ of an integer $v$ be the bit length of $\max(v, 1) - 1$. Then $B_{\mathrm{shape}} = (b + 1)\,R + L/2$, where $L$ counts the legs of the slice's merged leaves. An unrounded leaf adds nothing, since $\max(\lvert\mathrm{re}\rvert + \lvert\mathrm{im}\rvert) \le 1$. $m$ is the least with $\prod_{j=0}^{m-1} p_j \ge 2^{B_{\mathrm{shape}} + 2}$. All the slices of a task share $R$, $L$ and $m$.
+  * A verifier recomputes $m$ from $B_{\mathrm{shape}}$, not from its $B$ below, and refuses a dispatch whose $m$ differs. So $m$, and the gas, cannot be inflated.
+* **Chain.** One prime under one map is one chain.
+  * The node contracts the tree over $\mathbb{F}_p$ and claims the root.
+  * Each join $C = A \cdot B$, with shared legs $S$, reduces the claim $\tilde C(r)$ by a sumcheck over $S$ of $\tilde A \cdot \tilde B$, where $\tilde{\ }$ is the multilinear extension. It leaves one claim on each child.
+  * Challenges lie in $\mathbb{F}_{p^5} = \mathbb{F}_p[x]/(x^5 - w)$, with $w$ the least non-fifth power.
+  * The transcript is blake3 in derive-key mode with context `WQC_CPROOF_V1`. It absorbs, in this order:
+    * The dispatch context, once: `task_id` and `slice_id`, each as a u32 LE length and its bytes (not NUL-terminated as in B.8); the 32-byte proof tree hash; $m$ and the prime index $j$ as u16 LE; and the map as one byte, 0 for $+\iota$ and 1 for $-\iota$.
+    * The root, as its 4 B.8 bytes.
+    * For each join, from the root down in descending node index (as in B.8): for each shared leg, its `g0` and `g2` (20 bytes each, as in B.8), then a challenge. After the join's last leg, its `a` and `b`.
+    * A challenge is the next 40 bytes of the hasher's output at that point, read as five u64 LE each reduced modulo $p$. Those 40 raw bytes are then absorbed, not the reduced element.
+  * A leaf's claim is checked against the merged leaf the verifier built.
+* **Bound.** The verifier computes $B$ from its own merged leaves: $B = \sum_{\text{rounded}} \lceil \log_2 \max(\lvert\mathrm{re}\rvert + \lvert\mathrm{im}\rvert) \rceil + L/2$. It uses $B$ only to check the dispatched $m$, and refuses the slice's proofs unless $\prod_{j=0}^{m-1} p_j \ge 2^{B+2}$.
+  * Since $\lvert \mathrm{Re}\,X \rvert, \lvert \mathrm{Im}\,X \rvert \le 2^{B}$, the Chinese remainder theorem then gives $X$ exactly.
+  * $B \le B_{\mathrm{shape}}$, since a rounded leaf's components are at most $2^{b}$, so their $\lvert\mathrm{re}\rvert + \lvert\mathrm{im}\rvert$ is at most $2^{b+1}$. So the orchestrator's $m$ always passes.
+* **Soundness.** With $p = p_{m-1}$, the smallest prime used, each sumcheck round errs with probability at most $2/p^5$: its message is a polynomial of degree 2. A leaf check adds no error, since the verifier evaluates the leaf's multilinear extension exactly. While $p > 1.2045 \cdot 10^{6}$, the per-round error is below $2^{-100}$. That holds for the first 7,812 primes, enough for $B_{\mathrm{shape}}$ up to about 161,200 bits. The chains are round-by-round sound, so under Fiat–Shamir an adversary making $Q$ hash queries succeeds with probability at most about $2Q/p^5$.
+  * The non-adaptive error of a task is $\varepsilon = \sum_h 2m \cdot 2 \sum \lvert S_h \rvert / p_{m-1}^5$: one round per shared leg of every join, over every slice $h$, with $S_h$ the slice's.
+  * The requirement is $\varepsilon \le 2^{-64}$: the orchestrator proves a task only if it holds, and a verifier refuses one over it. On a closed network every leg between merged leaves is summed once, so $\sum \lvert S_h \rvert = L_h/2$. The 8×8 depth-12 task of [`economics.md`](economics.md) §7 has 432 chains with $L_h = 374$ a slice, and $\varepsilon \approx 2^{-87.7}$, well inside the requirement.
+* **Slices.** Each slice $h$ of a sliced tree has its own merged leaves (those of its sliced network), its own $X_h$ and $e_h$, and its canonical value $C_h = X_h / 2^{e_h}$. When every slice is proved, the task's canonical value is the exact sum $\sum_h C_h$, snapped once to $10^{-6}$ with halves away from zero. The task's value needs no finer grid. A slice's comparison with its votes still uses the slice's own grid (Quorum, below). The manifest carries every proved slice's $X_h$, as a signed decimal string, and its $e_h$, so a client also gets the unsnapped value.
+* **Proof jobs.** A proof job is one slice and a range of primes, $j_{\mathrm{first}} \le j < j_{\mathrm{first}} + j_{\mathrm{count}} \le m < 2^{16}$, each under both maps.
+  * **Split.** One prime is estimated at $t = 3\,(c_T T + c_F F)$: two maps, plus half again for the sumchecks (cost model below). A job takes $q = \max(1, \lfloor 600\ \mathrm{s} / t \rfloor)$ primes at most. So a slice gets $n = \lceil m / q \rceil$ jobs over consecutive primes, the first $m \bmod n$ of them with one prime more than the rest. A job is then estimated at no more than 10 minutes, unless a single prime takes longer.
+  * **Dispatch.** After a slice's quorum result is locked, its jobs are announced and assigned by bid like other sub-tasks, one node each, to nodes with capability bit 18. The bit is to be listed in [`p2p-protocols.md`](p2p-protocols.md) §4 with the implementation. Each job has a deadline of $3 j_{\mathrm{count}} t$: at most 30 minutes, unless a single prime takes longer than 10.
+  * **Retry.** A job whose proof fails verification slashes its node. One that times out is treated as any timed-out sub-task. Either way the job is dispatched again, up to 3 attempts in all.
+  * **Result.** When every job of every slice verifies, the orchestrator recovers each $X_h$, and the task's result is its canonical value, whatever the votes were. The manifest lists the hash of every proof, and `root_hash` covers the manifest, so the root binds them. The orchestrator verifies natively (well under 1 s a slice), and so can a challenger on the optimistic path.
+  * Under validity-proof settlement the root proof does not verify the chains, so the contraction proofs bind only through the manifest. Proving their verification inside the wrap is future work.
+  * **Unproved.** A slice is unproved if its jobs are not all verified by the end of the task's dispatch window: no node with bit 18 bid, or a job ran out of attempts.
+    * The task's result is then the sum, snapped once to $10^{-6}$, of $C_h$ for each proved slice and the locked result for each unproved one.
+    * The manifest marks each slice as bound by its proofs or by its quorum, and the task as bound by its proofs when every slice is, by its quorum when none is, and partly proved otherwise. It lists the proved slices' $X_h$, $e_h$ and proof hashes.
+    * Verified jobs are paid, and the rest of the proof escrow is refunded ([`economics.md`](economics.md) §3.1).
+* **Quorum.** Votes, quorum and their rewards stay as they are. After a slice is proved, $C_h$ is snapped, with halves away from zero, to the grid its votes were compared on: $10^{-6}$ for an unsliced tree, and $g_k$ for a slice of $k$ sliced edges ([`contraction-tree.md`](contraction-tree.md) §4). The result is compared with the slice's locked result on that grid, as an integer count of grid steps.
+  * A difference of at most one step counts as agreeing. The two computations differ: the quorum rounds a different tree in `f64`, and the bound above is only measured. Agreeing affects only the rewards: the task's result is still built from $C_h$ (Result and Unproved, above).
+  * A difference of more than one step burns the majority's `R_compute` for that slice rather than paying it ([`economics.md`](economics.md) §2.1). Nobody is slashed for it.
+  * A task with contraction proofs is still voted on, so `low` (one vote, §5.1) is not offered for it yet.
+* **Which trees.** The orchestrator estimates one contraction pass from its plan as $c_T T + c_F F$:
+  * $T$ counts the entries the pass reads and writes, $\sum (\lvert A \rvert + \lvert B \rvert + \lvert C \rvert)$.
+  * $F$ counts its multiply-adds, $\sum 2^{\lvert \mathrm{legs}(A) \cup \mathrm{legs}(B) \rvert}$.
+  * The defaults, from x86 miners on one thread, are $c_T = 8.6$ ns and $c_F = 0.068$ ns over $\mathbb{F}_p$, and $c'_T = 10.1$ ns and $c'_F = 0.25$ ns for the quorum's complex `f64`.
+
+  A task is proved only when all of these hold, for every slice:
+  * $m$ exists: $B_{\mathrm{shape}} + 2$ is at most $\sum_j \log_2 p_j$ over all 19,431 primes, about 377,662 bits.
+  * $2m\,(c_T T_{\mathrm{above}} + c_F F_{\mathrm{above}}) \le 80\,(c'_T T_q + c'_F F_q)$, where *above* is the proof tree above its cut, and $q$ is the quorum's tree.
+  * The merged leaves and the stored intermediates above the cut (4 bytes an entry) fit in 1 GiB.
+  * $\varepsilon \le 2^{-64}$.
+
+  The sumchecks add about 0.3–0.7 of a pass on x86, and are not in the ratio. Building the merged leaves happens once a job, not once a chain, and is not in the ratio either. Near-cap 2D networks fall outside the line: a 10×10 grid of depth 10 needs more than 100 times the quorum's work and 3.5 GB. They stay on the quorum, and the manifest says so. Measured below the line, an 8×8 grid of depth 10 costs 22–53 times its quorum contraction. One of depth 12, sliced in 4, took about 15 minutes a slice on one x86 thread.
 
 ---
 
@@ -620,6 +692,7 @@ Key research and optimization priorities include:
 | `V6_REC_AGG_INNER_MARKER` | `_WQC_REC_AGG_V6_` |
 | `REC_TAIL_MARKER` (v5, legacy) | `_WQC_REC_TAIL_V5_` |
 | `V5_REC_AGG_INNER_MARKER` | `_WQC_REC_AGG_V5_` |
+| `CPROOF_MARKER` | `_WQC_CPROOF_V1_` (blake3 key `WQC_CPROOF_V1`, §6.8) |
 | Measurement Spec Prefix | `MSH1` |
 | Security Level Prefix | `SEC1` |
 
@@ -630,6 +703,7 @@ Key research and optimization priorities include:
 A field written `<name\0>` is UTF-8 followed by one NUL byte. The leading `sub_task_id` of a leaf proof has no NUL: the verifier knows it and reads that many bytes. Multi-byte integers and floats are Little-Endian (LE). A tail is its marker, `<len: u32 LE>`, and `len` bytes of payload.
 
 B.1, B.2, B.4 and B.5 are the layouts of the unitary leaves, embedded-trace (B.1) and Plonky3 (B.2), and of their tails (§2.4, §6.1–§6.3, §7.2–§7.4); B.3, B.6 and B.7 are composition's. A state-vector leaf (§6.4–§6.7) uses none of the leaf layouts: its proof format is `wqc-sv-stark`'s (its README, §6.4), and the result carries it in `stark_proof_b64` ([`p2p-protocols.md`](p2p-protocols.md) §7).
+B.8 is the layout of a contraction proof job (§6.8).
 
 ### B.1 v1 Unitary Proof Format (Embedded Trace)
 
@@ -773,6 +847,25 @@ A segment with no marginal witnesses and no `unitary_link_digest` is written und
   <proof: postcard-encoded RecursiveAggregationAir>
 
 ```
+
+### B.8 Contraction Proof Job Format (v1)
+
+```
+<sub_task_id>                                  (no NUL)
+<_WQC_CPROOF_V1_>
+<task_id\0><slice_id\0>
+<proof_tree_hash: 32 bytes>                    (blake3 of the dispatched proof tree)
+<m: u16 LE><j_first: u16 LE><j_count: u16 LE>  (primes j_first .. j_first + j_count − 1, 0-based;
+                                                j_count ≥ 1, j_first + j_count ≤ m)
+for each prime, in order, and each map, +ι then −ι:
+  <root: u32 LE>                               (the claimed root residue)
+  for each join, from the root down (descending node index of the proof tree):
+    for each shared leg, in the order the proof tree lists it:
+      <g0: 5 × u32 LE><g2: 5 × u32 LE>         (the round polynomial at 0 and 2; g1 = claim − g0)
+    <a: 5 × u32 LE><b: 5 × u32 LE>             (the children's claimed values, a·b = final claim)
+```
+
+An element of $\mathbb{F}_{p^5}$ is its five coefficients, lowest first, each below $p$. A job whose length differs from what its proof tree implies is refused.
 
 ---
 
