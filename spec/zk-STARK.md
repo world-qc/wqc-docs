@@ -370,7 +370,7 @@ A `statevector_scalar` task on an exact network tree ([`contraction-tree.md`](co
 * **Quorum.** Votes stay as they are.
   * A vote is wrong if it differs from its slice's proved value, snapped to the grid the vote is compared on, by more than one unit of that grid. Such a vote is slashed as a vote off the quorum is.
   * The one-unit margin allows for honest rounding. A quorum vote rounds a different tree in `f64`, so near a grid boundary it can land one unit away.
-* **Which trees.** A proof costs the work of $2m$ contractions over $\mathbb{F}_p$, plus about 0.2–0.5 of that for the sumchecks. The orchestrator estimates each contraction pass from its plan, as $c_T T + c_F F$. $T$ counts the entries a pass reads and writes, $\sum (\lvert A \rvert + \lvert B \rvert + \lvert C \rvert)$. $F$ counts its multiply-adds, $\sum 2^{\lvert \mathrm{legs}(A) \cup \mathrm{legs}(B) \rvert}$. A task is proved only when both of these hold:
+* **Which trees.** A proof costs the work of $2m$ contractions over $\mathbb{F}_p$, plus about 0.3–0.7 of that for the sumchecks (x86, trees within the line). The orchestrator estimates each contraction pass from its plan, as $c_T T + c_F F$. $T$ counts the entries a pass reads and writes, $\sum (\lvert A \rvert + \lvert B \rvert + \lvert C \rvert)$. $F$ counts its multiply-adds, $\sum 2^{\lvert \mathrm{legs}(A) \cup \mathrm{legs}(B) \rvert}$. A task is proved only when both of these hold:
   * The proof's estimated work above the cut is at most 80 times the quorum tree's. The defaults, from x86 miners on one thread, are $c_T = 8.6$ ns and $c_F = 0.068$ ns over $\mathbb{F}_p$, and $10.1$ ns and $0.25$ ns for the quorum's complex `f64`.
   * Its stored intermediates (4 bytes per entry) fit in 1 GiB per job.
 
