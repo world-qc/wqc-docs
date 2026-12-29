@@ -70,6 +70,17 @@ Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may e
 
 **Why a v2 leaf is priced by its rows.** A v2 (sv-stark) leaf's proof costs far more than its gates suggest, and does not grow with its depth once only the tail is proved ([`zk-STARK.md`](zk-STARK.md) §6.4). On the testnet miners (2026-12-28, up to 17 qubits, the widest that fit), one leaf took about 2.0 s + 9.5·10⁻⁵ s per gate row + 1.2·10⁻⁴ s per basis state to prove, whatever its output mode and depth. `TraceRows_v2` counts that time in gate rows: 20480 rows for the 2 s, `W`, and 5/4 of a row per basis state, 128 rows to a trace row, about 80 gas per second of proving. Its gates are in `W`, so `GateCount` is not added. Before `SampleCost` and `ObservableCost`, a leaf on 8 qubits of depth 8 costs 222 gas, one on 17 qubits 2466, and one on 14 qubits 1345 whatever its depth.
 
+**Contraction proof jobs.** A network tree within the proof line ([`zk-STARK.md`](zk-STARK.md) §6.8) adds proof jobs to its slices. A job is a sub-task of its own: one slice and `j_count` primes, each under two maps. It is priced by its proving work and pays the node whose proof verifies:
+
+```
+Gas_cproof     = ⌈ 2 · j_count · (T_above + ⌈F_above / 128⌉) / 2^20 ⌉
+TotalFee_cproof = Gas_cproof × BaseFee × 10^9      (pWQC; fri_bps fixed at 10000)
+R_cproof       = TotalFee_cproof × 80 / 100        (pWQC, once, to the job's prover)
+Burn_cproof    = TotalFee_cproof − R_cproof        (20%)
+```
+
+`T_above` and `F_above` are the entries read and written and the multiply-adds of one contraction pass of the proof tree above its leaf cut, from the orchestrator's plan of the dispatched job, never from a worker. Like `TraceRows_v2`, this counts about 80 gas per second of proving on one x86 thread: a pass over $\mathbb{F}_p$ takes about $8.6\,T + 0.068\,F$ ns, and the sumchecks add about half of that. `fri_bps` does not apply: a contraction proof's soundness ($< 2^{-80}$ a chain) does not follow the tier's query ladder, so a job costs the same at every tier. A job has no vote, no PCS delivery and no straggler bonus. One whose proof fails verification is slashed (§2.1) and dispatched again, and its replacement is paid from the same escrow.
+
 ### 2.1 Roles paid from `TotalFee`
 
 | Role | Count | Earns |
@@ -77,6 +88,7 @@ Default coefficient intent: $\alpha = \beta = \gamma = 1$. Implementations may e
 | **Quorum majority** | `required_votes` | `R_compute` each, an equal share of the 40% compute part (80% on a v2 leaf) |
 | **PCS delivery** | exactly one successful delivery per proved slice; none on a v2 leaf | `R_pcs` once |
 | **Burn reserve** | per slice | `Burn` (may fund stragglers; remainder burned) |
+| **Contraction prover** | one per proof job whose proof verifies ([`zk-STARK.md`](zk-STARK.md) §6.8) | `R_cproof` once |
 
 PCS delivery may be: the nominated leaf-proof winner, an open-call spill builder, or a composer-operator fallback when the swarm does not deliver. Prebuilt PCS is paid once; composer fallback is not double-paid.
 
@@ -121,6 +133,14 @@ escrow           = (per_slice + (estimated_slices − 1) × per_unproved) × saf
 ```
 
 With one slice the escrow is `per_slice × safety_factor`. A sliced tree's slices all have the same tree and the same `Gas_quantum`, and only one of them is proved (§2.1), so the bound is that slice in full and every other slice at 60%: `per_slice × (1 + 0.6 × (2^k − 1)) × safety_factor`, up to Planck rounding.
+
+A task whose tree is within the proof line at quote ([`zk-STARK.md`](zk-STARK.md) §6.8) adds its proof jobs, planned at quote as they would be dispatched:
+
+```
+escrow_cproof    = Σ over every slice's proof jobs of TotalFee_cproof × safety_factor
+```
+
+Each slice of a sliced tree has its own merged leaves, so its jobs are planned on its own sliced network. A task outside the line adds nothing, and a job not dispatched (no node with bit 18 before the task's window ends) is refunded.
 
 Escrow holds nothing for spot checks, which the orchestrator computes itself (§2.1).
 
@@ -473,6 +493,19 @@ R_compute  = 0.538 WQC (per majority node, required_votes = 2: 80% shared)
 R_pcs      = 0
 Burn       = 0.269 WQC
 ```
+
+### Contraction proof jobs
+
+A 2D 8×8 grid of depth 12, sliced on 2 edges into 4 slices ([`contraction-tree.md`](contraction-tree.md) §3.3). One slice's proof tree has $T_{\mathrm{above}} = 3.53 \cdot 10^{8}$ and $F_{\mathrm{above}} = 4.71 \cdot 10^{10}$, and needs $m = 54$ primes. At about 18.7 s a prime, the orchestrator splits them into 2 jobs of 27. BaseFee $= 0.001$ WQC/gas:
+
+```
+Gas_cproof      = ⌈2 · 27 · (3.5309·10^8 + ⌈4.7086·10^10 / 128⌉) / 2^20⌉ = 37128 per job
+TotalFee_cproof = 37.128 WQC per job, 297.024 WQC for the task's 8 jobs
+R_cproof        = 29.7024 WQC per job
+Burn_cproof     = 7.4256 WQC per job
+```
+
+That is about 15 minutes of proving a slice, on one x86 thread.
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 
