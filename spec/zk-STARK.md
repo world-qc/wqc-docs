@@ -338,7 +338,7 @@ A terminal circuit (every `MEASURE` after every unitary gate) whose $W$ is over 
 
 ### 6.8 Network Trees: Exact Contraction Proof
 
-A `statevector_scalar` task on an exact network tree ([`contraction-tree.md`](contraction-tree.md)) has no state-vector leaf, and the v1 AIR does not bind its amplitude (§2.3). A **contraction proof** does. It defines the amplitude as an exact Gaussian integer $X$, computed from the signed circuit and a leaf cut. Proof jobs then prove $X$ modulo small primes, each with one sumcheck chain over the tree. The verifier rebuilds the leaves, checks every chain and recovers $X$, so the amplitude is the circuit's whatever the votes say. The proof is added to the quorum: it does not replace it.
+A `statevector_scalar` task on an exact network tree ([`contraction-tree.md`](contraction-tree.md)) has no state-vector leaf, and the v1 AIR does not bind its amplitude (§2.3). A **contraction proof** does. It defines the amplitude as an exact Gaussian integer $X$, computed from the signed circuit and a leaf cut. Proof jobs then prove $X$ modulo small primes, each with one sumcheck chain over the tree. The verifier rebuilds the leaves, checks every chain and recovers $X$, so the amplitude is the circuit's whatever the votes say. The proof is added to the quorum: it does not replace it. It is not implemented yet (§2.4).
 
 * **Proof tree.** The orchestrator dispatches a proof tree: a leaf cut and a binary tree above it.
   * The cut marks the maximal subtrees whose tensors all have at most $K = 16$ legs. Each such subtree is one **merged leaf**.
