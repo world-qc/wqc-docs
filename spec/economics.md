@@ -79,7 +79,9 @@ R_cproof       = TotalFee_cproof × 80 / 100        (pWQC, once, to the job's pr
 Burn_cproof    = TotalFee_cproof − R_cproof        (20%)
 ```
 
-`T_above` and `F_above` are the entries read and written and the multiply-adds of one contraction pass of the proof tree above its leaf cut, from the orchestrator's plan of the dispatched job, never from a worker. Like `TraceRows_v2`, this counts about 80 gas per second of proving on one x86 thread: a pass over $\mathbb{F}_p$ takes about $8.6\,T + 0.068\,F$ ns, and the sumchecks add about half of that. `fri_bps` does not apply: a contraction proof's soundness ($< 2^{-80}$ a chain) does not follow the tier's query ladder, so a job costs the same at every tier. A job has no vote, no PCS delivery and no straggler bonus. One whose proof fails verification is slashed (§2.1) and dispatched again, and its replacement is paid from the same escrow.
+`T_above` and `F_above` are the entries read and written and the multiply-adds of one contraction pass of the proof tree above its leaf cut, from the orchestrator's plan of the dispatched job, never from a worker. Building the merged leaves is done once a job, not once a chain, and is not charged. Like `TraceRows_v2`, this counts about 80 gas per second of proving on one x86 thread: a pass over $\mathbb{F}_p$ takes about $8.6\,T + 0.068\,F$ ns, and the sumchecks add about half of that. `fri_bps` does not apply. A contraction proof's soundness ($\varepsilon \le 2^{-64}$ a task, [`zk-STARK.md`](zk-STARK.md) §6.8) does not follow the tier's query ladder, so a job costs the same at every tier. A job has no vote, no PCS delivery and no straggler bonus. One whose proof fails verification is slashed (§2.1). Either that or a timeout dispatches the job again, up to 3 attempts in all, and the replacement is paid from the same escrow.
+
+A slice whose locked quorum result is more than one grid unit off its proved canonical value ([`zk-STARK.md`](zk-STARK.md) §6.8) has its majority's `R_compute` burned rather than paid, at the task's settlement. Nobody is slashed for it: no a priori bound ties the `f64` contraction to the canonical value. A task whose proofs do not all verify completes on its quorum. Its verified jobs are paid, and the rest of its proof escrow is refunded (§3.1).
 
 ### 2.1 Roles paid from `TotalFee`
 
@@ -140,7 +142,7 @@ A task whose tree is within the proof line at quote ([`zk-STARK.md`](zk-STARK.md
 escrow_cproof    = Σ over every slice's proof jobs of TotalFee_cproof × safety_factor
 ```
 
-Each slice of a sliced tree has its own merged leaves, so its jobs are planned on its own sliced network. A task outside the line adds nothing, and a job not dispatched (no node with bit 18 before the task's window ends) is refunded.
+Each slice of a sliced tree has its own merged leaves, so its jobs are planned on its own sliced network. A task outside the line adds nothing. Escrow for a job that is never verified is refunded: none was dispatched (no node with bit 18 before the task's window ends), or it ran out of attempts. Proof jobs are split by the rule of [`zk-STARK.md`](zk-STARK.md) §6.8, so the quote and the dispatch plan the same jobs.
 
 Escrow holds nothing for spot checks, which the orchestrator computes itself (§2.1).
 
@@ -496,7 +498,7 @@ Burn       = 0.269 WQC
 
 ### Contraction proof jobs
 
-A 2D 8×8 grid of depth 12, sliced on 2 edges into 4 slices ([`contraction-tree.md`](contraction-tree.md) §3.3). One slice's proof tree has $T_{\mathrm{above}} = 3.53 \cdot 10^{8}$ and $F_{\mathrm{above}} = 4.71 \cdot 10^{10}$, and needs $m = 54$ primes. At about 18.7 s a prime, the orchestrator splits them into 2 jobs of 27. BaseFee $= 0.001$ WQC/gas:
+A 2D 8×8 grid of depth 12, sliced on 2 edges into 4 slices ([`contraction-tree.md`](contraction-tree.md) §3.3). One slice's proof tree has $T_{\mathrm{above}} = 3.53 \cdot 10^{8}$ and $F_{\mathrm{above}} = 4.71 \cdot 10^{10}$, and needs $m = 54$ primes. The cost model puts a prime at $t = 3\,(8.6\,T + 0.068\,F)$ ns $\approx 18.7$ s, so the slice gets $\lceil 54 \cdot 18.7 / 600 \rceil = 2$ jobs of 27 primes. BaseFee $= 0.001$ WQC/gas:
 
 ```
 Gas_cproof      = ⌈2 · 27 · (3.5309·10^8 + ⌈4.7086·10^10 / 128⌉) / 2^20⌉ = 37128 per job
@@ -505,7 +507,7 @@ R_cproof        = 29.7024 WQC per job
 Burn_cproof     = 7.4256 WQC per job
 ```
 
-That is about 15 minutes of proving a slice, on one x86 thread.
+The model puts a job at 8.4 minutes and a slice at 17. The gas, at 80 gas a second, counts 7.7 minutes a job. One slice measured 15 minutes on one x86 thread.
 
 ### ~26-qubit slice (`sample_counts` / `expectation`)
 
