@@ -59,6 +59,19 @@ attached where its peak is below the state tree's: on an RY+CNOT brickwork,
 So most 1–8-qubit keepalives carry no `work`, and wider scalar tasks usually
 do.
 
+A task's contraction proof jobs ([`p2p-protocols.md`](p2p-protocols.md) §6.2) are announced with
+the `work` of the largest job. A node prices it with the same `s_byte` and `s_flop` as a
+contraction. So the orchestrator scales the job's counts above the proof's cut by the cost model
+of [`zk-STARK.md`](zk-STARK.md) §6.8. The field's costs per entry and per multiply-add go over the
+quorum's `f64` costs, and each pass is counted 3 · j_count times:
+
+```
+traffic_bytes = 16 · 3 · j_count · T_above · (8.6 / 10.1)
+flops         =      3 · j_count · F_above · (0.068 / 0.25)
+```
+
+Its `deadline_secs` is the job's deadline, $\max(3 j_{\mathrm{count}} t,\ 60\ \mathrm{s})$, not a TTL.
+
 ## 2. Deadline
 
 The orchestrator times a sub-task out after its TTL: a table by qubits and
@@ -170,7 +183,13 @@ logs the task id and `expected`, so an operator can see why it did not bid.
   tasks at once counts each.
 
 A dispatch carries the budget of the announcement with the same parent task
-id, and ends that bid's reservation.
+id, and ends that bid's reservation. A contraction proof job's is the announcement
+`<parent_task_id>:cproof`.
+
+A proof job may run up to its 30-minute deadline, far over the default
+`WQC_COMPUTE_TIMEOUT_SECS`. So a node judges bids on a `:cproof` announcement against
+`WQC_CPROOF_TIMEOUT_SECS` (default 1800) in place of `WQC_COMPUTE_TIMEOUT_SECS`. It also waits
+for core that long on a proof job. Every other sub-task keeps `WQC_COMPUTE_TIMEOUT_SECS`.
 
 A dispatch to a node with capability bit 11 also carries its own `deadline_secs`
 ([`p2p-protocols.md`](p2p-protocols.md) §6), for every sub-task, announced work

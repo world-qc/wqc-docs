@@ -418,7 +418,14 @@ deadline_secs        uint32 BE   (0 when none)
 noise_model          uint8 0 when absent; else uint8 1, uint8 flags
                      (1 depolarizing_p, 2 readout_error), then each flagged value's
                      IEEE 754 bits as uint64 BE, in that order
+cproof               uint8 1, then m, j_first, j_count (uint16 BE each);
+                     absent, not uint8 0, when the dispatch has no cproof
 ```
+
+`cproof` is a contraction proof job (§6.2). It follows every other field, and only when
+present, so every other dispatch keeps its bytes. A node that does not know the field
+re-encodes the dispatch without it and rejects the signature; it has no bit 18, so it is
+never sent one.
 
 The noise values are signed as bits, not JSON, so the two sides need not write the
 numbers alike. A node with bit 13 verifies `signature_v2` only and refuses a dispatch
@@ -536,6 +543,7 @@ bids only if it expects to finish in time ([`work-budget.md`](work-budget.md)).
 | `1 << 15` | exact measurement marginal | `MEASURE_EXACT_MARGINAL` | the task is `sample_counts` sampled one shot at a time (mid-circuit or noisy) and proved by v1 leaves: a core without it draws each `MEASURE` from the marginals of the state on the $10^{-4}$ grid instead of the state reached ([`zk-STARK.md`](zk-STARK.md) §7.1), so its counts disagree with the quorum and the spot-check reference |
 | `1 << 16` | portable v1 math | `V1_PORTABLE_MATH` | the task is computed by v1 leaves, whatever its `output_mode`: a core without it takes `sin`, `cos` and `hypot` from the platform's libm and picks its matrix-product kernel by CPU, so its result can differ from the quorum's and the spot-check reference's in the last bit, and a vote snapped to the grid can land on another point. A core lists it only when it computes on the CPU backend: by default, and also when it was asked for WebGPU but found no adapter and fell back to the CPU. The optional WebGPU backend merges MPS sites in `f32` and does not have this property ([`circuit-payload.md`](circuit-payload.md) §4), so a node whose core computes on it bids on no v1 task. A v2 leaf already computes with the same libm on every platform and does not require it |
 | `1 << 17` | network edge slice | `NETWORK_EDGE_SLICE` | the task's network tree has `sliced` edges ([`contraction-tree.md`](contraction-tree.md) §2, §3.3): a core without it refuses the slice's `n_<edge>` assignments, and a node without it re-encodes the tree without `sliced` and rejects its signature |
+| `1 << 18` | contraction proof | `CONTRACTION_PROOF` | a task's contraction proof jobs (§6.2), on their own announcement only: a core without it ignores `cproof` and returns the slice's contraction, which the orchestrator refuses as a proof and slashes. The quorum's slices of the same task do not require it |
 
 A change to `wqc-core` that changes what an honest core returns for the same dispatch (another generator, other rounding, another order of terms) takes a new bit, listed by the core in `/gates` and required by the orchestrator for the tasks it changes. The orchestrator requires it from the same release that switches its spot-check reference core. A node with an older core then does not bid on those tasks, rather than be slashed for an answer that was right under its own release.
 
@@ -851,6 +859,32 @@ qubits; such a task requires bit 9 and fails at bid collection when no node sets
 it, so it is turned on only where such nodes run. The orchestrator
 verifies v2 results whenever they arrive.
 
+### 6.2 Contraction proof jobs
+
+A task whose network tree is proved by contraction proof jobs ([`zk-STARK.md`](zk-STARK.md) §6.8) announces them once
+every slice's quorum result is locked, and dispatches them like sub-tasks.
+
+* **Announcement.** Its `task_id` is `<task_id>:cproof`, with `required_votes` 1. It requires
+  bits 18, 13, 4 and 16, plus the bits of the task's circuit and network tree (3 and 17), and carries
+  `work` and `deadline_secs` for the task's largest job. One bid closes its window. Every bidder
+  is kept, and each runs one job at a time.
+* **Dispatch.** A job is its slice's sub-task with:
+  * `task_id` `<task_id>:cproof:<slice_id>:<j_first>:<attempt>`, the attempt counted from 1;
+  * `cproof`: `{"m": 300, "j_first": 2, "j_count": 7}`, signed by `signature_v2` (§3.2);
+  * the job's own `deadline_secs`, $\max(3 j_{\mathrm{count}} t,\ 60\ \mathrm{s})$;
+  * `shots`, `sample_seed` and `observables` cleared.
+
+  `contraction_tree` is the proof tree. In this version it is the quorum's tree. Its hash is
+  blake3 of the tree's JSON as the dispatch signs it (§3.2, `contraction_tree`): keys in
+  order, empty fields left out, no whitespace.
+* **Node.** A node passes `cproof` to its core with the parent task's id. It refuses a dispatch
+  with `cproof` if its core does not list `CONTRACTION_PROOF`. It keeps the bid's budget and
+  reservation under the announcement's id. Bids on `<task_id>:cproof`, and the core call, use
+  `WQC_CPROOF_TIMEOUT_SECS` (default 1800) in place of `WQC_COMPUTE_TIMEOUT_SECS`
+  ([`work-budget.md`](work-budget.md) §4).
+* **Result.** §7. The orchestrator verifies it, and pays, slashes or retries the job, up to 3 attempts
+  ([`zk-STARK.md`](zk-STARK.md) §6.8). A node whose job does not verify, fails on the node or times out gets no more jobs of the task.
+
 ## 7. Result
 
 ```json
@@ -920,6 +954,11 @@ amplitude and each observable's value from it (`wqc_sv_state_outputs`;
 store the state; the stored proof binds its digest. At n = 16 the state is 1 MiB,
 about 1.8 MiB in the proxy's frame, within its 64 MiB limit. The quorum then
 compares them as for v1 (§7.1); every honest node reports the same ones.
+
+A contraction proof job's result (§6.2) is `statevector_scalar`, with `complex_result` zero.
+`stark_proof_b64` holds the job's Appendix B.8 bytes, and `public_inputs.sub_task_id` is the
+job's id. It is verified against the job, not voted on, and the leaf PCS of §8 does not apply
+to it.
 
 `work_report` is an observation. It is not signed or bound by the proof, so no fee,
 reward or slash is computed from it ([`economics.md`](economics.md) §2): the orchestrator

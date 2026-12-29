@@ -590,7 +590,23 @@ beside `slices`, and `root_hash` covers it. On testnet, 6×6 depth 16 and 7×7
 depth 12, forced to 2 sliced edges, gave the unsliced amplitudes exactly on the
 $10^{-6}$ grid.
 
-The AIR does not bind the exact amplitude to the circuit. Quorum agreement on
+With contraction proofs on ([`zk-STARK.md`](zk-STARK.md) §6.8), a
+`statevector_scalar` task whose tree is within the proof's line is proved after
+its slices are locked. Its proof tree is this tree. The manifest's top-level
+`complex_result` is then the proved slices' canonical values plus the unproved
+slices' locked results, snapped once to $10^{-6}$, for an unsliced tree too.
+`cproof` beside it gives:
+
+* `bound`: `proofs`, `quorum` or `partial`;
+* `tree_hash`: the proof tree's blake3, hex;
+* `m`;
+* `slices`, by slice ID:
+  * `bound`;
+  * for a proved slice, `x_re` and `x_im` as signed decimal strings, `e`, `proof_hashes` (SHA-256 hex of each job's proof, which the orchestrator stores under that name), and `agrees`.
+
+`root_hash` covers both.
+
+Without a contraction proof, the AIR does not bind the exact amplitude to the circuit. Quorum agreement on
 the snapped amplitude is what clients can rely on. This is the same kind of
 trust as a time-split amplitude, and it is not a proof of a general circuit.
 
