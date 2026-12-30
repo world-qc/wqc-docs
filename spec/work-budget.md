@@ -172,6 +172,12 @@ It bids only when `expected ≤ margin · min(deadline_secs, WQC_COMPUTE_TIMEOUT
 with `margin` from `WQC_WORK_BUDGET_MARGIN` (default 0.5). When it skips, it
 logs the task id and `expected`, so an operator can see why it did not bid.
 
+An announcement without `work` has no deadline, and the sub-task still waits
+behind the queue. The node bids on it only when
+`queued + WQC_WORK_UNKNOWN_SECS ≤ margin · WQC_COMPUTE_TIMEOUT_SECS`, and logs a
+skip the same way. So a node running a contraction proof job no longer takes the
+1–8-qubit keepalives, which carry no `work`, only to hold them behind it.
+
 `queued` adds up:
 
 - every sub-task the node holds, including those restored from its database
