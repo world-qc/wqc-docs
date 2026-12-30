@@ -157,7 +157,7 @@ Anyone may run a Worker Node, so the protocol does not rest on any single check.
 * **Agreement**: Above the lowest security level, independent nodes compute the same task, and a result is accepted only when the required number of them match. The Orchestrator also recomputes selected tasks itself and compares. The lowest level, with a single node, is offered only where the result can be verified without agreement.
 * **Stake**: A node locks \$WQC to take a task. A node that returns a wrong result, or none in time, loses that stake and part of its balance. Everything confiscated is burned, so nobody profits from another's penalty.
 
-Proofs bind the results of circuits small enough for a full state vector today; larger ones rest on agreement and stake. Extending that coverage is ongoing work ([zk-STARK specification](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-STARK.md), §2.4).
+Proofs bind the results of circuits small enough for a full state vector today. Above the lowest security level, they also bind a network tree's amplitude, defined as the exact contraction of its rounded leaves, when the tree meets the proof's conditions ([zk-STARK specification](https://github.com/world-qc/wqc-docs/blob/main/spec/zk-STARK.md), §6.8). Other results rest on agreement and stake. Extending that coverage is ongoing work (§2.4).
 
 ### 3.4 Execution Model: Practical Quantum Algorithms and Deterministic Sampling
 
