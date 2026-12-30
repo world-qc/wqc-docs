@@ -3,7 +3,7 @@
 - **Status:** Working spec — scalar tree contract (state tree and network tree)
 - **Tier:** B (implementation snapshot)
 - **Verified:** 2026-12-27
-- **Verified against:** `wqc-orchestrator@ea76ac8` on `main` (§1, §2, §3.3, §5, §6, §7 and §8: a network tree that does not fit is sliced, its `2^k` slices dispatched with bit 17, voted on the slice grid, summed into the manifest, and only the all-zero slice proved). Prior snapshot: `wqc-core@dee697b` `wqc-node@7f325bc` on `main` (§2, §4, §5 and §7, a network tree's `sliced` edges: core contracts one slice, snaps it to the slice grid and proves only the all-zero slice; bit 17). Prior snapshot: `wqc-orchestrator@661f1fe` on `main` (§3.2, bisections reconfigured until one fits). Prior snapshot: `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
+- **Verified against:** `wqc-orchestrator@43bb462` `wqc-core@bfc3880` `wqc-node@f910be2` `wqc-stark-engine@db2f909` on `main` (§7, the manifest's `cproof` fields and the proved top-level `complex_result`). Prior snapshot: `wqc-orchestrator@ea76ac8` on `main` (§1, §2, §3.3, §5, §6, §7 and §8: a network tree that does not fit is sliced, its `2^k` slices dispatched with bit 17, voted on the slice grid, summed into the manifest, and only the all-zero slice proved). Prior snapshot: `wqc-core@dee697b` `wqc-node@7f325bc` on `main` (§2, §4, §5 and §7, a network tree's `sliced` edges: core contracts one slice, snaps it to the slice grid and proves only the all-zero slice; bit 17). Prior snapshot: `wqc-orchestrator@661f1fe` on `main` (§3.2, bisections reconfigured until one fits). Prior snapshot: `wqc-orchestrator@719f72e` on `main` (§3.2, unlimited sweeps reconfigured; §1 examples unchanged). Prior snapshot: `wqc-orchestrator@384e3c6` on `main` (§1 examples and §3.2, subtree reconfiguration and unlimited bisections). Prior snapshot: `wqc-orchestrator@a8d1832` on `main` (§1, no trap sub-tasks). Prior snapshot: `wqc-orchestrator@e016b2a` `wqc-core@06dc4ca` on `main` (the χ sent with a tree, and the MPS path fails rather than truncates). Prior snapshots: `wqc-orchestrator@a0d2f8c` on `main` (scalar width at node selection); `wqc-orchestrator@c306dfe` on `main` (no-tree scalar estimate is 1 or rejected); `wqc-core@4bf4f0d` on `feature/tn-absorb` (in-place absorb); `wqc-core@7c98af3` on `feature/tree-trace-bond` (trace sweep bond cap); `wqc-orchestrator@6d6dc15` `wqc-core@1fd4b1b` on `feature/bisection-order` (bisection candidate); `wqc-orchestrator@e7685ef` `wqc-node@881f684` `wqc-core@e3c02ab` on `feature/gate-split` (gate halves, sweeps, bit 3); `wqc-orchestrator@6662024` `wqc-node@e7bd9f6` `wqc-core@dd61e55` on `feature/network-contraction`; `wqc-orchestrator@206493a` `wqc-node@e81930c` `wqc-core@43c69c0` on `feature/contraction-tree`
 - **Audience:** Implementers of the scheduler, node, and core; reviewers of quorum, fees, and proof claims
 - **Related:** [`mps-scalar.md`](mps-scalar.md) (the path with no tree), [`economics.md`](economics.md) (fees), [`p2p-protocols.md`](p2p-protocols.md) (signed bytes), [`zk-STARK.md`](zk-STARK.md) (what the proof binds), [`architecture-current.md`](architecture-current.md) (who dispatches)
 
@@ -590,7 +590,23 @@ beside `slices`, and `root_hash` covers it. On testnet, 6×6 depth 16 and 7×7
 depth 12, forced to 2 sliced edges, gave the unsliced amplitudes exactly on the
 $10^{-6}$ grid.
 
-The AIR does not bind the exact amplitude to the circuit. Quorum agreement on
+With contraction proofs on ([`zk-STARK.md`](zk-STARK.md) §6.8), a
+`statevector_scalar` task whose tree is within the proof's line is proved after
+its slices are locked. Its proof tree is this tree. The manifest's top-level
+`complex_result` is then the proved slices' canonical values plus the unproved
+slices' locked results, snapped once to $10^{-6}$, for an unsliced tree too.
+`cproof` beside it gives:
+
+* `bound`: `proofs`, `quorum` or `partial`;
+* `tree_hash`: the proof tree's blake3, hex;
+* `m`;
+* `slices`, by slice ID:
+  * `bound`;
+  * for a proved slice, `x_re` and `x_im` as signed decimal strings, `e`, `proof_hashes` (SHA-256 hex of each job's proof, which the orchestrator stores under that name), and `agrees`.
+
+`root_hash` covers both.
+
+Without a contraction proof, the AIR does not bind the exact amplitude to the circuit. Quorum agreement on
 the snapped amplitude is what clients can rely on. This is the same kind of
 trust as a time-split amplitude, and it is not a proof of a general circuit.
 
