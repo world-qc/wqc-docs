@@ -259,8 +259,8 @@ paths:
         with `Retry-After` while the orchestrator handles 32 of them at once.
 
         In-progress statuses: `pending`, `dispatched`, `finalizing`.
-        While `finalizing`, `phase` is one of `waiting_pcs`,
-        `composing_proofs`, `sealing_manifest`. Keep polling until
+        While `finalizing`, `phase` is one of `proving_contraction`,
+        `waiting_pcs`, `composing_proofs`, `sealing_manifest`. Keep polling until
         `completed` or `failed`.
       operationId: getTask
       parameters:
@@ -1096,6 +1096,11 @@ components:
         slice whose counts a v2 leaf proves carries `distribution_bound:
         true` and `distribution_scheme: sv_stark_v2`; a v1 slice carries
         neither, since its proof does not bind the counts to the circuit.
+        A `statevector_scalar` task whose network tree is proved by
+        contraction proof jobs (zk-STARK.md §6.8) also carries `cproof`
+        and, at the top level, `complex_result`: the proved slices'
+        canonical values plus the unproved slices' locked results, snapped
+        once to 1e-6 (contraction-tree.md §7).
 
         Measurement basis, `counts` key order, and what the STARK binds in
         each mode: see
@@ -1292,7 +1297,7 @@ components:
 
     FinalizingPhase:
       type: string
-      enum: [waiting_pcs, composing_proofs, sealing_manifest]
+      enum: [proving_contraction, waiting_pcs, composing_proofs, sealing_manifest]
 
     TaskProgress:
       type: object
