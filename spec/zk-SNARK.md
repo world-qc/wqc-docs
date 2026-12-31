@@ -281,9 +281,9 @@ Blobs use the same content-addressed layout as composer/orchestrator:
 | Variable | Meaning |
 | --- | --- |
 | `WQC_SETTLE_VALIDITY_PROOF` | `true` → wrap enqueue + `finalizeWithProof` |
-| `WQC_SETTLE_PROOF_ABI` | `thin` (default) or `v4` (SettlementV4, §11) |
+| `WQC_SETTLE_PROOF_ABI` | `thin` (default), `v4` (SettlementV4, §11) or `v5` (SettlementV5, the same `finalizeWithProof` as V4, [`economics.md`](economics.md) §6.5) |
 | `WQC_WRAP_TIMEOUT_SECS` | Max wait for wrap artifacts before finalize fails |
-| `WQC_SETTLEMENT_CONTRACT` | SettlementV2 (thin) or V4 (v4) address |
+| `WQC_SETTLEMENT_CONTRACT` | SettlementV2 (thin), V4 (v4) or V5 (v5) address |
 
 These names are implementation bindings for the current orchestrator; the protocol
 requirement is equivalent capability, not the env string itself.
