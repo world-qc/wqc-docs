@@ -659,9 +659,10 @@ the peer when it passes. Nothing waits for a bid from a banned node, without the
 required features, naming no operator or claiming no stake, or whose stake cannot be
 read; such a bid is dropped and logged. On mainnet, a bid whose `stake_amount` is above
 `S_bid_max` ([`economics.md`](economics.md) §6.7) is not valid: no stake freed later
-makes it valid, so it is dropped too, not held. With settlement on `SettlementV5`, each
-task also carries a required stake (`required_stake`, [`economics.md`](economics.md)
-§6.7), `S_min` for a client task (`WQC_STAKE_MIN_WQC`). A bid whose `stake_amount` is
+makes it valid, so it is dropped too, not held. With settlement on `SettlementV5`, the
+orchestrator requires a stake of every task (`required_stake`,
+[`economics.md`](economics.md) §6.7; not a field of the announcement): `S_min` of every
+client task (`WQC_STAKE_MIN_WQC`). A bid whose `stake_amount` is
 below it is not valid and is dropped, and dispatch refuses a reservation below it. A task
 whose required stake is 0 skips the stake check: a bid that names an operator passes it
 whatever `stake_amount` it names, without its stake being read, and binds the peer; its
