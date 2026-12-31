@@ -491,7 +491,7 @@ Each is published: the epoch parameters and the refusal record's hash on chain, 
   - the queue gate and the refusal record;
   - bonds and caps, the ready count and total stake for the end of bootstrap, the published list of exempt operators, and `required_stake = S_min` on open tasks from the recorded epoch;
   - the open-task receipt fields.
-  - the stake ledger mirrored from the `StakeVault` (finalized events, resume from the last block, comparison with the vault), no reservation from a pending withdrawal, free stake at least 0, operator keys refused unless canonical and not of small order (§4), bids above `S_bid_max` refused (with [`p2p-protocols.md`](p2p-protocols.md) §5's bid stake rule), aged free stake for the ready count, aged stake for the total stake and the exemption, and the stake forfeit entries with `fee` covered by free stake and the pending withdrawal.
+  - *(in `wqc-orchestrator`, except the exemption and the stake forfeit entries; the ready count and the total stake are computed but not yet posted)* the stake ledger mirrored from the `StakeVault` (finalized events, resume from the last block, comparison with the vault), no reservation from a pending withdrawal, free stake at least 0, operator keys refused unless canonical and not of small order (§4), bids above `S_bid_max` refused (with [`p2p-protocols.md`](p2p-protocols.md) §5's bid stake rule), aged free stake for the ready count, aged stake for the total stake and the exemption, and the stake forfeit entries with `fee` covered by free stake and the pending withdrawal.
 - **Capacity verification** (§6.3).
 
 ---

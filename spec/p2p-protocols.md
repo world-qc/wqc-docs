@@ -657,7 +657,9 @@ up to `WQC_BID_QUORUM_WAIT_SECS` (30 s), before it fails the task for want of bi
 refunds it. A held bid passes the same ban and feature checks as a kept one and binds
 the peer when it passes. Nothing waits for a bid from a banned node, without the
 required features, naming no operator or claiming no stake, or whose stake cannot be
-read; such a bid is dropped and logged.
+read; such a bid is dropped and logged. On mainnet, a bid whose `stake_amount` is above
+`S_bid_max` ([`economics.md`](economics.md) §6.7) is not valid: no stake freed later
+makes it valid, so it is dropped too, not held.
 
 A window still short of the group after that is not failed at once. The orchestrator
 sends the same announcement again (same nonce, so the bids already in stay valid) and
