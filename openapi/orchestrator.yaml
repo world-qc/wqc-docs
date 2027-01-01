@@ -45,6 +45,8 @@ tags:
     description: Operator EVM payout registry (optimistic settlement)
   - name: Settlement
     description: On-chain lockEscrow / settle / finalize (optimistic settlement)
+  - name: Pool
+    description: The Mining Pool's open tasks (wqc-docs spec/economics.md §6)
 
 paths:
   /api/v1/submit:
@@ -881,6 +883,40 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /api/v1/pool/exempt:
+    get:
+      tags: [Pool]
+      summary: Operators exempt from the starting penalty
+      description: |
+        The operators exempt from the starting penalty (wqc-docs
+        `spec/economics.md` §6.6): at the start of the epoch whose post recorded
+        the end of bootstrap, no recorded exit and an aged stake of at least
+        `S_min`, reservations included. Kept once, when the Mining Pool records
+        the end, from the candidates the orchestrator kept at that epoch's start.
+        Published here until the epoch record's format and place are fixed.
+      operationId: getPoolExempt
+      responses:
+        "200":
+          description: The end of bootstrap and the exempt list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolExemptResponse"
+        "404":
+          description: No Mining Pool configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "503":
+          description: The Mining Pool could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
 components:
   headers:
     RetryAfter:
@@ -1467,6 +1503,31 @@ components:
           type: string
         burn_total_wqc:
           type: string
+
+    PoolExemptResponse:
+      type: object
+      required: [bootstrap_ended]
+      properties:
+        bootstrap_ended:
+          type: boolean
+        end_epoch:
+          type: integer
+          format: uint64
+          description: The epoch whose post recorded the end of bootstrap. Set once it has ended.
+        kept:
+          type: boolean
+          description: Whether a list is kept for the end epoch. Set once bootstrap has ended.
+        pending:
+          type: boolean
+          description: Set when bootstrap has ended and kept is false. True while the end epoch's candidates wait for the next tick to become the list; false when none were kept at that epoch's start, so no list will be.
+        min_stake_pwqc:
+          type: string
+          description: S_min (pWQC) the list was made with. Set with the list.
+        operators:
+          type: array
+          description: Exempt operator ids (hex, 32 bytes), in id order; possibly empty. Set with the list.
+          items:
+            type: string
 
     EconomyClientBalanceResponse:
       type: object
