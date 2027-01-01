@@ -283,6 +283,7 @@ Settlement log types include `escrow_lock`, `escrow_debit`, `escrow_refund`, `cl
 | GET | `/api/v1/economy/node/{operator_id}` | Operator balance (legacy path name) |
 | POST | `/api/v1/economy/quote` | Pre-submit escrow estimate |
 | GET | `/api/v1/economy/client/{client_id}` | Client balance |
+| GET | `/api/v1/pool/exempt` | With `WQC_MINING_POOL_ADDRESS`: the operators exempt from the starting penalty ([`economics.md`](economics.md) §6.6), once the Mining Pool records the end of bootstrap |
 
 Public participant credits come from the **testnet dashboard faucet** (`testnet.world-qc.io`),
 which writes Redis ledger keys directly. Orchestrator has no HTTP faucet.
