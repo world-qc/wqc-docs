@@ -893,7 +893,7 @@ paths:
         the end of bootstrap, no recorded exit and an aged stake of at least
         `S_min`, reservations included. Kept once, when the Mining Pool records
         the end, from the candidates the orchestrator kept at that epoch's start.
-        Published here until the epoch record's format and place are fixed.
+        Published here; the record of that epoch will also hold it.
       operationId: getPoolExempt
       responses:
         "200":
@@ -912,6 +912,144 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "503":
           description: The Mining Pool could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /api/v1/pool/record/{epoch}:
+    get:
+      tags: [Pool]
+      summary: The record of an epoch
+      description: |
+        Epoch e's record (wqc-docs `spec/economics.md` §6.6, Record),
+        `pool-records/{e}.json`, as the content store keeps it: its Keccak-256
+        is the record hash posted with epoch e + 1, together with its
+        `g_raw_next` (G_raw,e+1, §6.3). It holds each node's operator,
+        `t_first_ms`, `r_n`, `present_secs` and `windows_present`, the read and
+        unread windows and time, and the hash of the two files below.
+      operationId: getPoolRecord
+      parameters:
+        - name: epoch
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "200":
+          description: The file's bytes as published
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: The epoch is not a decimal integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: The epoch is not recorded yet, or no Mining Pool is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "503":
+          description: The content store could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /api/v1/pool/record/{epoch}/windows:
+    get:
+      tags: [Pool]
+      summary: The client windows of an epoch
+      description: |
+        `pool-records/{e}/windows.json`: each client window that closed in epoch
+        e, with its announcement, sample and close times (ms), whether it was
+        read (and if not why), and the nodes connected when it opened.
+      operationId: getPoolRecordWindows
+      parameters:
+        - name: epoch
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "200":
+          description: The file's bytes as published
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: The epoch is not a decimal integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: The epoch is not recorded yet, or no Mining Pool is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "503":
+          description: The content store could not be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /api/v1/pool/record/{epoch}/rate-samples:
+    get:
+      tags: [Pool]
+      summary: The speed samples of an epoch's record
+      description: |
+        `pool-records/{e}/rate-samples.json`: per node, the open-task samples
+        behind `r_n(start(e + 1))` (sub-task, `gas_f`, dispatch and acceptance
+        times in ms), from which r_n is recomputed.
+      operationId: getPoolRecordRateSamples
+      parameters:
+        - name: epoch
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "200":
+          description: The file's bytes as published
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: The epoch is not a decimal integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: The epoch is not recorded yet, or no Mining Pool is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "503":
+          description: The content store could not be read
           content:
             application/json:
               schema:
