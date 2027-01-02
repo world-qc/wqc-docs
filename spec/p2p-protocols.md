@@ -645,7 +645,7 @@ value.
 identity, so one operator can run many nodes. Without them a bid is still valid for
 compute but has no payout binding.
 
-The orchestrator weights the bids it selects from itself ([`economics.md`](economics.md)
+The orchestrator itself weights the bids it selects from ([`economics.md`](economics.md)
 §6.6, Selection): a client-task bid by its operator's *usable* stake (free stake,
 `staked − stake_locked`, plus its open-task reservations) in the window's snapshot, an
 open-task bid by its operator's free stake, both at most `S_bid_max`, and every bid by 1
@@ -658,7 +658,9 @@ announcement, the orchestrator takes a snapshot of the stake of the operators bo
 the connected peers ([`architecture-current.md`](architecture-current.md)). A bid passes
 the stake check only if its `stake_amount` is at most its operator's usable stake in
 that snapshot, whether it arrives or the window closes; an operator none of whose nodes
-was bound and connected as the window opened is read at its first bid. Stake that rises
+was bound and connected as the window opened is read at its first bid and kept from
+then on. The snapshot is kept with the bid session, so a restart during the window
+checks bids on the same snapshot. Stake that rises
 during the window does not make a bid pass, and stake that falls does not make it fail:
 dispatch checks again as it reserves. Such a bid is never held for stake, and one that
 fails is dropped and logged. With the Pool, a bid from a node that the window's presence
