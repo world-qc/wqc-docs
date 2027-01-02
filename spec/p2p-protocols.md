@@ -705,7 +705,7 @@ Staying connected without bidding counts as declining ([`economics.md`](economic
 §6.6, Refusal), so a reference node that has memory for no task leaves the proxy until it
 has. When free memory made it skip `WQC_PAUSE_SKIPS` announcements (3) that its configured
 capacity takes within `WQC_PAUSE_WINDOW_SECS` (600), it took none in that time, and it holds
-no sub-task, it disconnects from the orchestrator and does not redial. It reconnects once
+no sub-task and no undelivered result, it disconnects from the orchestrator and does not redial. It reconnects once
 free memory, read every `WQC_PAUSE_CHECK_SECS` (30), takes one of the announcements it
 skipped, or after `WQC_PAUSE_MAX_SECS` (1800). `WQC_PAUSE_ON_MEMORY=0` turns this off.
 Separately, when free memory has kept its bids below its configured budget for
