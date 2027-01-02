@@ -701,9 +701,19 @@ operator's open-task reservations (the node's own first, then the oldest), in on
 ledger transaction; an open-task dispatch reserves from free stake only
 ([`economics.md`](economics.md) §6.7, Moving a reservation).
 
-**Planned, not implemented** ([`economics.md`](economics.md) §6.6): a reference node
-that has memory for no task will leave the proxy until it has, since staying connected
-without bidding counts as declining.
+Staying connected without bidding counts as declining ([`economics.md`](economics.md)
+§6.6, Refusal), so a reference node that has memory for no task leaves the proxy until it
+has. When free memory made it skip `WQC_PAUSE_SKIPS` announcements (3) that its configured
+capacity takes within `WQC_PAUSE_WINDOW_SECS` (600), it took none in that time, and it holds
+no sub-task and no undelivered result, it disconnects from the orchestrator and does not redial. It reconnects once
+free memory, read every `WQC_PAUSE_CHECK_SECS` (30), takes one of the announcements it
+skipped, or after `WQC_PAUSE_MAX_SECS` (1800). `WQC_PAUSE_ON_MEMORY=0` turns this off.
+Separately, when free memory has kept its bids below its configured budget for
+`WQC_BELOW_RECORD_WARN_SECS` (a day), it logs a warning every hour: its capability record
+keeps the largest bid of the last `T_cap`, so it refuses the large windows that record
+meets. The warning names the two remedies: a declared limit, which the reference node
+signs and sends with `wqc-node capability-limit declare` (the operator key derived from
+`WQC_TESTNET_NODE_KEY`, run beside the running node), or a lower `WQC_MAX_MEMORY_GB`.
 
 A window still short of the group after that is not failed at once. The orchestrator
 sends the same announcement again (same nonce, so the bids already in stay valid) and
