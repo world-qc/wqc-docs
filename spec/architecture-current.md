@@ -238,6 +238,10 @@ Rewards credit `operator_id`, not `nk_` and not libp2p `peer_id`. See [`economic
 | `economy:operator:{operator_id}:open_locked` | The operator's open-task reservations, a part of `stake_locked`. Usable stake is free stake (`staked − stake_locked`, at least 0) plus this: what a client-task bid is checked and weighted on |
 | `economy:operator:{operator_id}:open_locks` | Sorted set of the operator's open-task reservations with stake left (`{sub_task_id} {node_id}`, by dispatch time), where a client dispatch moves a missing reservation from: the node's own first, then the oldest. One emptied by moves leaves it and returns when a part comes back |
 | `task:{task_id}:bid_session:stake` | A client-task window's stake snapshot (each operator's `staked`, `stake_locked` and `open_locked` as the window opened, and the window sample's peers), kept with the bid session for its TTL so that a restart checks bids on the same snapshot |
+| `pool:cap:history:{node_id}` | With the Mining Pool or `WQC_REFUSAL_RECORD`: what the node's accepted bids named over the last `T_cap`, item by item, from which its capability record ([`economics.md`](economics.md) §6.6) is taken as the largest; it expires a while past `T_cap` after the last bid |
+| `pool:cap:limit:{operator_id}:{node_id}` | The limit the operator declared for the node (its items, when it was accepted, whether it stands), and the last nonce of a declaration or lift, accepted at `POST /api/v1/pool/capability-limit`; kept without expiry, since the nonce never goes back |
+| `pool:cap:limits:{epoch}` | List of the declarations and lifts accepted in the epoch, with their signatures, for the epoch record |
+| `pool:window:selected:{task_id}` | Set of the nodes a client sub-task of the task went to from its window, for the window's record |
 | `economy:operator:{operator_id}:pubkey` | Operator Ed25519 public key (base64) |
 | `economy:peer_operator:{peer_id}` | Maps libp2p peer → operator_id. Written only for a bid that passed its signature and stake checks |
 | `economy:client:{client_id}:balance` | Client pWQC balance |
@@ -287,7 +291,8 @@ Settlement log types include `escrow_lock`, `escrow_debit`, `escrow_refund`, `cl
 | POST | `/api/v1/economy/quote` | Pre-submit escrow estimate |
 | GET | `/api/v1/economy/client/{client_id}` | Client balance |
 | GET | `/api/v1/pool/exempt` | With `WQC_MINING_POOL_ADDRESS`: the operators exempt from the starting penalty ([`economics.md`](economics.md) §6.6), once the Mining Pool records the end of bootstrap |
-| GET | `/api/v1/pool/record/{epoch}` | With `WQC_MINING_POOL_ADDRESS`: epoch `{epoch}`'s record ([`economics.md`](economics.md) §6.6, Record) as kept, so its Keccak-256 can be checked against the hash posted with the next epoch; `…/{epoch}/windows` and `…/{epoch}/rate-samples` are the files it refers to. 404 for an epoch not recorded |
+| GET | `/api/v1/pool/record/{epoch}` | With `WQC_MINING_POOL_ADDRESS`, or `WQC_REFUSAL_RECORD` without it (then on its own epochs and posted nowhere): epoch `{epoch}`'s record ([`economics.md`](economics.md) §6.6, Record) as kept, so its Keccak-256 can be checked against the hash posted with the next epoch; `…/{epoch}/windows` and `…/{epoch}/rate-samples` are the files it refers to. 404 for an epoch not recorded |
+| POST | `/api/v1/pool/capability-limit` | With `WQC_MINING_POOL_ADDRESS` or `WQC_REFUSAL_RECORD`: an operator declares or lifts a limit on a node's capability record ([`economics.md`](economics.md) §6.6, Declared limit), signed with its Ed25519 key. 401 for a node not bound to the operator or a bad key or signature, 409 with the reason for a request the limit's rules refuse, 404 when no record is kept |
 
 Public participant credits come from the **testnet dashboard faucet** (`testnet.world-qc.io`),
 which writes Redis ledger keys directly. Orchestrator has no HTTP faucet.

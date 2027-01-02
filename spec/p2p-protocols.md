@@ -663,10 +663,13 @@ then on. The snapshot is kept with the bid session, so a restart during the wind
 checks bids on the same snapshot. Stake that rises
 during the window does not make a bid pass, and stake that falls does not make it fail:
 dispatch checks again as it reserves. Such a bid is never held for stake, and one that
-fails is dropped and logged. With the Pool, a bid from a node that the window's presence
-sample did not find connected is not selected either (none is left out when that sample
-failed), so a node cannot connect in the middle of a window to take work it had no
-opportunity for.
+fails is dropped and logged. With the Pool (or the refusal record without it,
+`WQC_REFUSAL_RECORD`), a bid from a node that the window's presence sample did not find
+connected is not selected either (none is left out when that sample failed), so a node
+cannot connect in the middle of a window to take work it had no opportunity for. The
+window's record then keeps every bid with what it named and its weight, or why it was
+left out (`stake`, `not_connected`, `invalid`), and each accepted bid adds what it named
+to its node's capability record ([`economics.md`](economics.md) §6.6).
 
 *Open tasks*: a bid is used only while its operator's free stake covers its
 `stake_amount`, which is what each dispatch to that node locks. A node working on other
