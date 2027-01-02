@@ -243,6 +243,8 @@ Rewards credit `operator_id`, not `nk_` and not libp2p `peer_id`. See [`economic
 | `pool:cap:limits:{epoch}` | List of the declarations and lifts accepted in the epoch, with their signatures, for the epoch record |
 | `pool:window:selected_at:{task_id}` | Sorted set of the nodes a client sub-task of the task went to from its window, by the time of the first (ms), for the window's record: those by the epoch's end |
 | `pool:cap:hold_ms` | The judgement (ms, the next epoch's start) of the oldest epoch not yet recorded: no capability history folds bids from before it, so that epoch's record reads the records as they stood, however late it is written |
+| `pool:presence:first_read` | With the Mining Pool or `WQC_REFUSAL_RECORD`: per node, `{epoch}:{ms}`, the read time of the epoch of its first sight counted before it, set with `pool:presence:first_seen`: a node's eligibility range ([`economics.md`](economics.md) §6.6) counts that epoch's read time from its first sight |
+| `pool:operator:first_seen` | Each operator's first sight (ms), from its first accepted bid or its first open-task check: after bootstrap, a new operator's starting penalty counts from the epoch it falls in |
 | `economy:operator:{operator_id}:pubkey` | Operator Ed25519 public key (base64) |
 | `economy:peer_operator:{peer_id}` | Maps libp2p peer → operator_id. Written only for a bid that passed its signature and stake checks |
 | `economy:client:{client_id}:balance` | Client pWQC balance |
