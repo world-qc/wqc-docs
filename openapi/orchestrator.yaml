@@ -997,6 +997,18 @@ paths:
         large windows (large split into judged and left out by a declared
         limit), each node's capability record at the judgement, its declared
         limits and lifts accepted in the epoch, and its bids below its record.
+        From format version 3 it also holds the judgement (§6.6, Open-task
+        eligibility and Penalty): the parameters (`params.judge`), the
+        bootstrap state (`bootstrap`: whether it lasts, `end_epoch`,
+        `ended_by`; null without a Mining Pool), each node's `eligibility` for
+        e + 1 (its range, the windows and read time of the range and its share
+        of them, the value `yes` / `no` / `not_applied`, whether the previous
+        value was kept and from which record, the minimum observation, and
+        `eligible`), each operator's `judgement` (whether judged, the records
+        counted from `from_epoch`, the figures over them with large windows
+        re-judged on the records at the judgement, the condition detected,
+        whether exempt, and the `penalty` in force in e + 1 with its cause and
+        epochs), and in the record of e_end the exempt list (`exempt`).
         Without a Mining Pool, the refusal record's measurement
         (`WQC_REFUSAL_RECORD`) writes the same records on its own epochs and
         posts them nowhere.
