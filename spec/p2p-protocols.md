@@ -668,6 +668,17 @@ whose required stake is 0 skips the stake check: a bid that names an operator pa
 whatever `stake_amount` it names, without its stake being read, and binds the peer; its
 dispatch reserves 0.
 
+**Planned, not implemented** ([`economics.md`](economics.md) §6.6 and §6.7, for the
+refusal rule): the orchestrator will weight the bids it selects from by the operator's
+usable stake (free stake plus its open-task reservations) in a snapshot taken when the
+window opens, at most `S_bid_max`, or by free stake for an open task, and by 1 when the
+task's required stake is 0; `max_qubit_capability` and `current_load_factors` will no
+longer weigh. A client-task bid will be checked against that snapshot, not held for
+stake, and taken only from a node connected when the window opened. A client dispatch
+will move a short reservation from the operator's open-task reservations. The bid wire
+does not change. A reference node that has memory for no task will leave the proxy until
+it has, since staying connected without bidding counts as declining.
+
 A window still short of the group after that is not failed at once. The orchestrator
 sends the same announcement again (same nonce, so the bids already in stay valid) and
 collects for 6 s more, then checks the bids again, waiting for stake only for what is
