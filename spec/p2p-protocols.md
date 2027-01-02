@@ -668,7 +668,8 @@ fails is dropped and logged. With the Pool (or the refusal record without it,
 connected is not selected either (none is left out when that sample failed), so a node
 cannot connect in the middle of a window to take work it had no opportunity for. The
 window's record then keeps every bid with what it named and its weight, or why it was
-left out (`stake`, `not_connected`, `invalid`), and each accepted bid adds what it named
+left out (`stake`, `not_connected`, `invalid`), those turned away on arrival included, and
+each bid that becomes valid (a held one once its stake check passes) adds what it named
 to its node's capability record ([`economics.md`](economics.md) §6.6).
 
 *Open tasks*: a bid is used only while its operator's free stake covers its
