@@ -917,6 +917,70 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
 
+  /api/v1/pool/capability-limit:
+    post:
+      tags: [Pool]
+      summary: Declare or lift a node's capability limit
+      description: |
+        An operator lowers one of its nodes' capability record by declaring a
+        limit per item, or lifts it (wqc-docs `spec/economics.md` §6.6,
+        Capability record, Declared limit). The operator signs with its Ed25519
+        key the 32-byte `keccak256(abi.encodePacked("wqc-capability-limit-v1",
+        chainId, operator_id, keccak256(node_id), action, max_qubit_capability,
+        max_mps_qubits, sv_max_rows, max_bond_dim, supported_features,
+        nonce))`, with `chainId` and `nonce` as `uint256`, `operator_id` as
+        `bytes32`, `node_id` as the peer id's bytes, `action` as `uint8` (1
+        declares, 0 lifts), `sv_max_rows` as `uint64` and the other items as
+        `uint32`. It is accepted only if the node is bound to the operator,
+        `operator_id` is sha256 of the key and the key passes the key rule
+        (§4), the signature verifies, and the nonce is above the last one
+        accepted for the operator and node (declaring and lifting share it). A
+        lift is accepted only `T_cap` after the last declaration; a declaration
+        while a limit stands is refused if it raises any item, and restarts
+        the wait. The limit applies from the windows that open after it, and is
+        published in the epoch record. With an orchestrator chain id, only that
+        chain id is accepted.
+      operationId: postPoolCapabilityLimit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapabilityLimitRequest"
+      responses:
+        "200":
+          description: Accepted; the node's limit now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityLimitState"
+        "400":
+          description: A malformed request (operator id, node id, chain id, action, key or signature encoding)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: The node is not bound to the operator, the key is not the operator's or fails the key rule, or the signature does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: No epoch record is kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          description: Refused by the limit's rules (`nonce_not_greater`, `raises_a_standing_limit`, `lift_before_t_cap`, `no_limit_to_lift`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
   /api/v1/pool/record/{epoch}:
     get:
       tags: [Pool]
@@ -927,7 +991,27 @@ paths:
         is the record hash posted with epoch e + 1, together with its
         `g_raw_next` (G_raw,e+1, §6.3). It holds each node's operator,
         `t_first_ms`, `r_n`, `present_secs` and `windows_present`, the read and
-        unread windows and time, and the hash of the two files below.
+        unread windows and time, and the hash of the two files below. From
+        format version 2 it also holds the refusal record, with no judgement:
+        per operator and per node the opportunities and refusals in small and
+        large windows (large split into judged and left out by a declared
+        limit), each node's capability record at the judgement, its declared
+        limits and lifts accepted in the epoch, and its bids below its record.
+        From format version 3 it also holds the judgement (§6.6, Open-task
+        eligibility and Penalty): the parameters (`params.judge`), the
+        bootstrap state (`bootstrap`: whether it lasts, `end_epoch`,
+        `ended_by`; null without a Mining Pool), each node's `eligibility` for
+        e + 1 (its range, the windows and read time of the range and its share
+        of them, the value `yes` / `no` / `not_applied`, whether the previous
+        value was kept and from which record, the minimum observation, and
+        `eligible`), each operator's `judgement` (whether judged, the records
+        counted from `from_epoch`, the figures over them with large windows
+        re-judged on the records at the judgement, the condition detected,
+        whether exempt, and the `penalty` in force in e + 1 with its cause and
+        epochs), and in the record of e_end the exempt list (`exempt`).
+        Without a Mining Pool, the refusal record's measurement
+        (`WQC_REFUSAL_RECORD`) writes the same records on its own epochs and
+        posts them nowhere.
       operationId: getPoolRecord
       parameters:
         - name: epoch
@@ -951,7 +1035,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: The epoch is not recorded yet, or no Mining Pool is configured
+          description: The epoch is not recorded yet, or no epoch record is kept
           content:
             application/json:
               schema:
@@ -971,8 +1055,16 @@ paths:
       summary: The client windows of an epoch
       description: |
         `pool-records/{e}/windows.json`: each client window that closed in epoch
-        e, with its announcement, sample and close times (ms), whether it was
-        read (and if not why), and the nodes connected when it opened.
+        e (client tasks and contraction proof jobs), with its announcement,
+        sample and close times (ms), whether it was read (and if not why), and
+        the nodes connected when it opened. From format version 2, each window
+        also has its refusal material: its needs, whether it is large and the
+        threshold it was judged on, its required stake, each connected node's
+        operator, capability record copy, stake (free stake and open-task
+        reservations), idleness, whether another client sub-task went to it
+        during the window, and its opportunity and refusal; the bids with what
+        they named, their weights and why any was left out of selection; and
+        the nodes selected.
       operationId: getPoolRecordWindows
       parameters:
         - name: epoch
@@ -996,7 +1088,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: The epoch is not recorded yet, or no Mining Pool is configured
+          description: The epoch is not recorded yet, or no epoch record is kept
           content:
             application/json:
               schema:
@@ -1041,7 +1133,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: The epoch is not recorded yet, or no Mining Pool is configured
+          description: The epoch is not recorded yet, or no epoch record is kept
           content:
             application/json:
               schema:
@@ -1642,6 +1734,79 @@ components:
         burn_total_wqc:
           type: string
 
+    CapabilityLimitRequest:
+      type: object
+      required: [operator_id, operator_pubkey_b64, node_id, chain_id, action, nonce, signature_b64]
+      properties:
+        operator_id:
+          type: string
+          description: sha256 of the operator's Ed25519 public key, 64 hex characters
+        operator_pubkey_b64:
+          type: string
+          description: The operator's Ed25519 public key, standard base64
+        node_id:
+          type: string
+          description: The node's libp2p peer id (base58). The digest hashes its binary form, the multihash bytes, not this text
+        chain_id:
+          type: integer
+          format: uint64
+          minimum: 1
+          description: The settlement chain's id. Encoded as uint256 in the digest; this API takes values below 2^64
+        action:
+          type: string
+          enum: [declare, lift]
+        max_qubit_capability:
+          type: integer
+          format: int32
+        max_mps_qubits:
+          type: integer
+          format: int32
+        sv_max_rows:
+          type: integer
+          format: int64
+        max_bond_dim:
+          type: integer
+          format: int32
+        supported_features:
+          type: integer
+          format: int32
+          description: The features the node keeps; the others are taken out of its record
+        nonce:
+          type: integer
+          format: uint64
+          description: Greater than the last accepted for this operator and node (declarations and lifts share it). Encoded as uint256 in the digest; this API takes values below 2^64
+        signature_b64:
+          type: string
+          description: The Ed25519 signature over the 32-byte digest, standard base64
+    CapabilityLimitState:
+      type: object
+      properties:
+        node_id:
+          type: string
+        operator_id:
+          type: string
+        active:
+          type: boolean
+          description: Whether a limit stands
+        limit:
+          type: object
+          properties:
+            max_qubit_capability: {type: integer, format: int32}
+            max_mps_qubits: {type: integer, format: int32}
+            sv_max_rows: {type: integer, format: int64}
+            max_bond_dim: {type: integer, format: int32}
+            supported_features: {type: integer, format: int32}
+        declared_ms:
+          type: integer
+          format: int64
+          description: When the last declaration was accepted (ms)
+        nonce:
+          type: integer
+          format: int64
+        lift_from_ms:
+          type: integer
+          format: int64
+          description: The first time a lift is accepted (ms; 0 with no limit)
     PoolExemptResponse:
       type: object
       required: [bootstrap_ended]
