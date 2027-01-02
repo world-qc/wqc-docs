@@ -645,21 +645,43 @@ value.
 identity, so one operator can run many nodes. Without them a bid is still valid for
 compute but has no payout binding.
 
-The orchestrator uses a bid only while its operator's free stake (`staked −
-stake_locked`, [`architecture-current.md`](architecture-current.md)) covers the bid's
+The orchestrator weights the bids it selects from itself ([`economics.md`](economics.md)
+§6.6, Selection): a client-task bid by its operator's *usable* stake (free stake,
+`staked − stake_locked`, plus its open-task reservations) in the window's snapshot, an
+open-task bid by its operator's free stake, both at most `S_bid_max`, and every bid by 1
+when the task's required stake is 0. `max_qubit_capability` and
+`current_load_factors` do not weigh, so a bid cannot lower its chance of selection by
+what it names. The bid wire does not change.
+
+*Client tasks* (contraction proof jobs included): as the window opens, just before the
+announcement, the orchestrator takes a snapshot of the stake of the operators bound to
+the connected peers ([`architecture-current.md`](architecture-current.md)). A bid passes
+the stake check only if its `stake_amount` is at most its operator's usable stake in
+that snapshot, whether it arrives or the window closes; an operator none of whose nodes
+was bound and connected as the window opened is read at its first bid. Stake that rises
+during the window does not make a bid pass, and stake that falls does not make it fail:
+dispatch checks again as it reserves. Such a bid is never held for stake, and one that
+fails is dropped and logged. With the Pool, a bid from a node that the window's presence
+sample did not find connected is not selected either (none is left out when that sample
+failed), so a node cannot connect in the middle of a window to take work it had no
+opportunity for.
+
+*Open tasks*: a bid is used only while its operator's free stake covers its
 `stake_amount`, which is what each dispatch to that node locks. A node working on other
-tasks may lack that stake for a few seconds. A bid that passes every other check but
-this one is held, not refused, and does not bind the peer to its operator ([`economics.md`](economics.md) §4). When
-the window closes, the orchestrator checks the stake of held bids, and of kept bids
-whose stake has since been locked, again. When they could still complete the group
-(`required_votes` plus half as many again, rounded up), it checks them every 2 s, for
-up to `WQC_BID_QUORUM_WAIT_SECS` (30 s), before it fails the task for want of bids and
-refunds it. A held bid passes the same ban and feature checks as a kept one and binds
-the peer when it passes. Nothing waits for a bid from a banned node, without the
-required features, naming no operator or claiming no stake, or whose stake cannot be
-read; such a bid is dropped and logged. On mainnet, a bid whose `stake_amount` is above
-`S_bid_max` ([`economics.md`](economics.md) §6.7) is not valid: no stake freed later
-makes it valid, so it is dropped too, not held. With settlement on `SettlementV5`, the
+tasks may lack that stake for a few seconds. An open-task bid that passes every other
+check but this one is held, not refused, and does not bind the peer to its operator
+([`economics.md`](economics.md) §4). When the window closes, the orchestrator checks the
+stake of held bids, and of kept bids whose stake has since been locked, again. When they
+could still complete the group (`required_votes` plus half as many again, rounded up),
+it checks them every 2 s, for up to `WQC_BID_QUORUM_WAIT_SECS` (30 s), before it fails
+the task for want of bids. A held bid passes the same ban and feature checks as a kept
+one and binds the peer when it passes.
+
+Nothing waits for a bid from a banned node, without the required features, naming no
+operator or claiming no stake, or whose stake cannot be read; such a bid is dropped and
+logged. On mainnet, a bid whose `stake_amount` is above `S_bid_max`
+([`economics.md`](economics.md) §6.7) is not valid: no stake freed later makes it
+valid, so it is dropped too, not held. With settlement on `SettlementV5`, the
 orchestrator requires a stake of every task (`required_stake`,
 [`economics.md`](economics.md) §6.7; not a field of the announcement): `S_min` of every
 client task (`WQC_STAKE_MIN_WQC`). A bid whose `stake_amount` is
@@ -668,21 +690,19 @@ whose required stake is 0 skips the stake check: a bid that names an operator pa
 whatever `stake_amount` it names, without its stake being read, and binds the peer; its
 dispatch reserves 0.
 
-**Planned, not implemented** ([`economics.md`](economics.md) §6.6 and §6.7, for the
-refusal rule): the orchestrator will weight the bids it selects from by the operator's
-usable stake (free stake plus its open-task reservations) in a snapshot taken when the
-window opens, at most `S_bid_max`, or by free stake for an open task, and by 1 when the
-task's required stake is 0; `max_qubit_capability` and `current_load_factors` will no
-longer weigh. A client-task bid will be checked against that snapshot, not held for
-stake, and taken only from a node connected when the window opened. A client dispatch
-will move a short reservation from the operator's open-task reservations. The bid wire
-does not change. A reference node that has memory for no task will leave the proxy until
-it has, since staying connected without bidding counts as declining.
+A client dispatch reserves from free stake first and moves what is missing from the
+operator's open-task reservations (the node's own first, then the oldest), in one
+ledger transaction; an open-task dispatch reserves from free stake only
+([`economics.md`](economics.md) §6.7, Moving a reservation).
+
+**Planned, not implemented** ([`economics.md`](economics.md) §6.6): a reference node
+that has memory for no task will leave the proxy until it has, since staying connected
+without bidding counts as declining.
 
 A window still short of the group after that is not failed at once. The orchestrator
 sends the same announcement again (same nonce, so the bids already in stay valid) and
-collects for 6 s more, then checks the bids again, waiting for stake only for what is
-left of `WQC_BID_QUORUM_WAIT_SECS`. A node decides afresh on each announcement, and one
+collects for 6 s more, then checks the bids again, waiting for an open task's stake only
+for what is left of `WQC_BID_QUORUM_WAIT_SECS`. A node decides afresh on each announcement, and one
 busy with other work may answer after the first window. Only then is the task failed
 and refunded. A bid that comes after the session closed is refused.
 

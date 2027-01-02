@@ -234,7 +234,9 @@ Rewards credit `operator_id`, not `nk_` and not libp2p `peer_id`. See [`economic
 | `economy:operator:{operator_id}:balance` | Wallet pWQC (faucet and rewards; not job collateral) |
 | `economy:operator:{operator_id}:staked` | Operator-chosen stake pWQC |
 | `economy:operator:{operator_id}:stake_locked` | In-flight reservation total, a subset of `staked` |
-| `economy:stake_lock:{sub_task_id}:{node_id}` | One assignment reservation, JSON `{operator_id, amount_pwqc}`: the operator whose stake was reserved at dispatch. Release, forfeit, reward and slash on the sub-task use it. Repeat lock / release / forfeit is a no-op |
+| `economy:stake_lock:{sub_task_id}:{node_id}` | One assignment reservation, JSON `{operator_id, amount_pwqc}`: the operator whose stake was reserved at dispatch. Release, forfeit, reward and slash on the sub-task use it. Repeat lock / release / forfeit is a no-op. An open task's adds `open` and `dispatch_ms`, and its amount is what client dispatches have left of it; a client reservation's `moved` lists the parts it took from open-task reservations ([`economics.md`](economics.md) §6.7, Moving a reservation): a release returns each to its open task if that still runs, else to free stake, and a forfeit keeps all of it |
+| `economy:operator:{operator_id}:open_locked` | The operator's open-task reservations, a part of `stake_locked`. Usable stake is `staked` less the rest of `stake_locked`: what a client-task bid is checked and weighted on |
+| `economy:operator:{operator_id}:open_locks` | Sorted set of the operator's open-task reservations (`{sub_task_id} {node_id}`, by dispatch time), where a client dispatch moves a missing reservation from: the node's own first, then the oldest |
 | `economy:operator:{operator_id}:pubkey` | Operator Ed25519 public key (base64) |
 | `economy:peer_operator:{peer_id}` | Maps libp2p peer → operator_id. Written only for a bid that passed its signature and stake checks |
 | `economy:client:{client_id}:balance` | Client pWQC balance |
@@ -272,7 +274,7 @@ Settlement log types include `escrow_lock`, `escrow_debit`, `escrow_refund`, `cl
 | `WQC_ESCROW_SAFETY_BPS` | `10000` | Escrow headroom (10000 = 100%) |
 | `WQC_MAX_DEV_STAKE_WQC` | `100` | Cap for one-shot dev auto-stake when `WQC_DEV_STAKE_AUTO=1` |
 | `WQC_DEV_STAKE_AUTO` | `0` | When `1` and both `staked` and `stake_locked` are 0, write the bid claim into `staked` once if it is within the cap. Does not fund the wallet. Devnet compose sets `1`; public testnet sets `0` |
-| `WQC_NODE_STAKE_WQC` | `0.05` | Node bid `stake_amount` (→ pWQC on wire). Compared with `staked - stake_locked` |
+| `WQC_NODE_STAKE_WQC` | `0.05` | Node bid `stake_amount` (→ pWQC on wire). Compared with the operator's usable stake in the window's snapshot for a client task, and with `staked - stake_locked` for an open task ([`p2p-protocols.md`](p2p-protocols.md) §5) |
 
 ### 4.4 HTTP API
 
